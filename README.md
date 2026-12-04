@@ -219,19 +219,27 @@ $env:NODE_EXTRA_CA_CERTS = "$env:TEMP\wt-node26\corp-ca.pem"
 ### 🔥 El comando único
 
 ```powershell
-wt
+wtenv
 ```
 
-Comprueba → instala si falta → configura las 5 capas → verifica → **imprime el resumen
+Comprueba → instala si falta → configura las capas → verifica → **imprime el resumen
 (y lo que debes tener en cuenta) en consola**.
+
+> ### ⚠️ Por qué `wtenv` y no `wt`
+>
+> **`wt` es también el ejecutable de Windows Terminal.**
+> Si el perfil no está cargado, escribir `wt` abre una **ventana nueva** en lugar
+> de ejecutar el script. `wtenv` no colisiona con nada del sistema.
 
 | Comando | Qué hace |
 |---|---|
-| `wt` | Todo de golpe (**Node + Git**) |
-| `wt -NoGit` | Solo Node, no toca Git |
-| `wt -Forzar` | Reinstala aunque ya funcione |
-| `wt -SoloVerificar` | No instala: comprueba y resume |
-| `wt -SinResumen` | Silencioso |
+| **`wtenv`** | Todo de golpe (**Node + Git**) — recomendado |
+| `wt-setup` / `wt-node` | Igual que `wtenv` |
+| `wt` | Igual, pero **solo** con el perfil cargado |
+| `wtenv -NoGit` | Solo Node, no toca Git |
+| `wtenv -Forzar` | Reinstala aunque ya funcione |
+| `wtenv -SoloVerificar` | No instala: comprueba y resume |
+| `wtenv -SinResumen` | Silencioso |
 | `wt-info` | Estado corto de Node |
 | `wt-git-info` | Estado corto de Git |
 | `wt-ayuda` | Imprime este README |

@@ -298,12 +298,15 @@ if (-not $SinResumen) {
 
     Write-Host ""
     Write-Host "  SI ALGO FALLA" -ForegroundColor White
-    Write-Host "    Reinstalar todo:             wt -Forzar" -ForegroundColor DarkGray
-    Write-Host "    Solo comprobar:              wt -SoloVerificar" -ForegroundColor DarkGray
+    Write-Host "    Reinstalar todo:             wtenv -Forzar" -ForegroundColor DarkGray
+    Write-Host "    Solo comprobar:              wtenv -SoloVerificar" -ForegroundColor DarkGray
     Write-Host "    Documento de ayuda:" -ForegroundColor DarkGray
     Write-Host ("      " + $docPerfil) -ForegroundColor DarkGray
     Write-Host "    JSON para agentes:" -ForegroundColor DarkGray
     Write-Host ("      " + $beacon) -ForegroundColor DarkGray
+    Write-Host ""
+    Write-Host "  NOTA: usa 'wtenv', no 'wt'." -ForegroundColor Yellow
+    Write-Host "  'wt' es Windows Terminal; si el perfil no cargo, abre una ventana." -ForegroundColor DarkGray
 
     Write-Host ""
     Write-Host "  PLAN B - A MANO POR LA GUI (tu puedes hacerlo)" -ForegroundColor White

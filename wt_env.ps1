@@ -73,6 +73,18 @@ function global:wt {
 
 Set-Alias -Name wt-setup -Value wt -Scope Global -Force
 
+# ---------------------------------------------------------------------------
+# ALIAS SIN COLISION
+# ---------------------------------------------------------------------------
+# 'wt' es TAMBIEN el ejecutable de Windows Terminal
+# (C:\...\WindowsApps\wt.exe). Si la funcion no esta cargada (terminal abierta
+# antes de instalar), escribir `wt` abre una ventana nueva de Windows Terminal
+# en lugar de ejecutar nuestro script. Eso confunde mucho.
+#
+# Solucion: alias con nombres que NO colisionan con nada del sistema.
+Set-Alias -Name wtenv   -Value wt -Scope Global -Force
+Set-Alias -Name wt-node -Value wt -Scope Global -Force
+
 function global:wt-ayuda {
     <# Muestra el README en consola. #>
     $md = Join-Path $script:WtCarpeta "README.md"
@@ -81,6 +93,75 @@ function global:wt-ayuda {
     } else {
         Write-Host "README.md no encontrado en $script:WtCarpeta" -ForegroundColor Yellow
     }
+}
+
+function global:wt-diagnostico {
+    <#
+    .SYNOPSIS  Comprueba que el entorno esta bien y explica la colision con Windows Terminal.
+    .EXAMPLE   wt-diagnostico
+    #>
+    Write-Host ""
+    Write-Host "  Diagnostico del entorno WorkTrack" -ForegroundColor Cyan
+    Write-Host "  ---------------------------------" -ForegroundColor DarkGray
+    Write-Host ""
+
+    # 1. Que resuelve `wt`
+    $cmdWt = Get-Command wt -ErrorAction SilentlyContinue
+    if ($cmdWt) {
+        if ($cmdWt.CommandType -eq "Function") {
+            Write-Host "  wt          : Funcion (nuestro script) - OK" -ForegroundColor Green
+        } else {
+            Write-Host "  wt          : $($cmdWt.CommandType) -> $($cmdWt.Source)" -ForegroundColor Red
+            Write-Host "                ^^ COLISION: esto es Windows Terminal, no nuestro script" -ForegroundColor Red
+            Write-Host "                Usa wtenv en su lugar." -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "  wt          : no definido -> se usara wt.exe (Windows Terminal)" -ForegroundColor Red
+        Write-Host "                Usa wtenv en su lugar." -ForegroundColor Yellow
+    }
+
+    # 2. Alias seguros
+    foreach ($a in @("wtenv", "wt-setup", "wt-node")) {
+        $c = Get-Command $a -ErrorAction SilentlyContinue
+        if ($c) { Write-Host ("  {0,-11} : OK ({1})" -f $a, $c.CommandType) -ForegroundColor Green }
+        else    { Write-Host ("  {0,-11} : NO disponible" -f $a) -ForegroundColor Red }
+    }
+
+    Write-Host ""
+    Write-Host "  Componentes" -ForegroundColor Cyan
+    Write-Host "  -----------" -ForegroundColor DarkGray
+
+    # 3. Node
+    if ($script:WtNodeHome) {
+        Write-Host ("  node        : " + (& $script:WtNodeExe --version 2>&1) + "  OK") -ForegroundColor Green
+        Write-Host ("  npm         : " + (& $script:WtNodeExe $script:WtNpmCli --version 2>&1) + "  OK") -ForegroundColor Green
+    } else {
+        Write-Host "  node        : NO encontrado  ->  wtenv" -ForegroundColor Red
+    }
+
+    # 4. Git
+    if ($script:WtGitExe) {
+        Write-Host ("  git         : " + (& $script:WtGitExe --version 2>&1) + "  OK") -ForegroundColor Green
+    } else {
+        Write-Host "  git         : NO encontrado  ->  wtenv" -ForegroundColor Red
+    }
+
+    # 5. Perfil
+    $perfil = $PROFILE.CurrentUserCurrentHost
+    if (Test-Path $perfil) {
+        $cont = Get-Content $perfil -Raw -ErrorAction SilentlyContinue
+        if ($cont -like "*wt_env.ps1*") {
+            Write-Host "  perfil      : carga wt_env.ps1  OK" -ForegroundColor Green
+        } else {
+            Write-Host "  perfil      : NO carga wt_env.ps1" -ForegroundColor Red
+        }
+    } else {
+        Write-Host "  perfil      : no existe ($perfil)" -ForegroundColor Yellow
+    }
+
+    Write-Host ""
+    Write-Host "  Usa  wtenv  para arreglarlo todo." -ForegroundColor Yellow
+    Write-Host ""
 }
 
 function global:wt-doc {

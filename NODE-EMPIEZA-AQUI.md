@@ -182,19 +182,39 @@ Salida esperada:
 ## 7. EL COMANDO UNICO (usa esto primero)
 
 ```powershell
-wt
+wtenv
 ```
 
 Eso es **todo**. Hace en orden: comprueba → instala si falta → configura PATH +
-variables + JSON + baliza → verifica las 5 capas → **imprime este resumen en consola**.
+variables + JSON + baliza → verifica las capas → **imprime este resumen en consola**.
+
+> ### ⚠️ Por que `wtenv` y no `wt`
+>
+> **`wt` es también el ejecutable de Windows Terminal**
+> (`C:\Users\<usuario>\AppData\Local\Microsoft\WindowsApps\wt.exe`).
+>
+> Si escribes `wt` en una terminal donde el perfil **no** está cargado
+> (por ejemplo una abierta antes de instalar), Windows ejecuta **`wt.exe`**
+> y te abre una **ventana nueva de Windows Terminal**. No es un error tuyo:
+> es una colisión de nombres.
+>
+> | Comando | Resultado |
+> |---|---|
+> | `wt` | ⚠️ Funciona **solo** si el perfil está cargado. Si no: abre Windows Terminal |
+> | **`wtenv`** | ✅ **Siempre** ejecuta el script (alias sin colisión) |
+> | `wt-setup` | ✅ Igual que `wtenv` |
+> | `wt-node` | ✅ Igual que `wtenv` |
+> | `wt.exe` | ❌ Windows Terminal (no es nuestro script) |
 
 | Comando | Que hace |
 |---|---|
-| `wt` | Todo de golpe (**Node + Git**) |
-| `wt -NoGit` | Solo Node, no toca Git |
-| `wt -Forzar` | Reinstala aunque ya funcione |
-| `wt -SoloVerificar` | No instala: solo comprueba y resume |
-| `wt -SinResumen` | Silencioso, sin el resumen final |
+| `wtenv` | Todo de golpe (**Node + Git**) — **recomendado** |
+| `wt-setup` / `wt-node` | Igual que `wtenv` |
+| `wt` | Igual, pero **solo** con el perfil cargado |
+| `wtenv -NoGit` | Solo Node, no toca Git |
+| `wtenv -Forzar` | Reinstala aunque ya funcione |
+| `wtenv -SoloVerificar` | No instala: solo comprueba y resume |
+| `wtenv -SinResumen` | Silencioso, sin el resumen final |
 | `wt-info` | Estado corto de Node |
 | `wt-git-info` | Estado corto de Git |
 | `wt-ayuda` | Imprime el README completo |
