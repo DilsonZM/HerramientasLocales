@@ -48,6 +48,13 @@ param(
 
 $ErrorActionPreference = "Continue"
 
+# Este script vive en <proyecto>\scripts\. La raiz es el padre.
+$scripts = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+$raiz    = Split-Path -Parent $scripts
+if ([string]::IsNullOrWhiteSpace($raiz)) { $raiz = $scripts }
+$lib     = Join-Path $raiz "lib"
+$docs    = Join-Path $raiz "docs"
+
 function Say($msg, $color = "Gray") {
     if (-not $Quiet) { Write-Host $msg -ForegroundColor $color }
 }
@@ -188,8 +195,8 @@ $descriptor | ConvertTo-Json -Depth 5 | Set-Content -Path $jsonPath -Encoding UT
 Say "         $jsonPath" DarkGray
 
 # Copia en la carpeta del proyecto para que los agentes la encuentren facilmente
-if ($PSScriptRoot) {
-    $jsonProyecto = Join-Path $PSScriptRoot "node-env.json"
+if ($raiz) {
+    $jsonProyecto = Join-Path $raiz "node-env.json"
     if ($jsonProyecto -ne $jsonPath) {
         Copy-Item $jsonPath $jsonProyecto -Force -ErrorAction SilentlyContinue
         Say "         $jsonProyecto" DarkGray
@@ -202,8 +209,8 @@ if ($PSScriptRoot) {
 Say ""
 Say "[CAPA 5] Baliza para agentes..." Cyan
 
-$scriptBaliza = if ($PSScriptRoot) { Join-Path $PSScriptRoot "wt_baliza.ps1" } else { $null }
-if ($scriptBaliza -and (Test-Path $scriptBaliza)) {
+$scriptBaliza = Join-Path $scripts "wt_baliza.ps1"
+if (Test-Path $scriptBaliza) {
     try {
         & powershell -ExecutionPolicy Bypass -File $scriptBaliza -Quiet | Out-Null
         Say "         Baliza publicada en rutas fijas." Green
@@ -222,8 +229,8 @@ if ($scriptBaliza -and (Test-Path $scriptBaliza)) {
 Say ""
 Say "[CAPA 6] Lanzador en el perfil..." Cyan
 
-$lanzadorOrigen = if ($PSScriptRoot) { Join-Path $PSScriptRoot "wtenv.ps1" } else { $null }
-if ($lanzadorOrigen -and (Test-Path $lanzadorOrigen)) {
+$lanzadorOrigen = Join-Path $scripts "wtenv.ps1"
+if (Test-Path $lanzadorOrigen) {
     $lanzadorDestino = Join-Path $env:USERPROFILE "wtenv.ps1"
     try {
         Copy-Item $lanzadorOrigen $lanzadorDestino -Force -ErrorAction Stop
@@ -237,10 +244,8 @@ if ($lanzadorOrigen -and (Test-Path $lanzadorOrigen)) {
 }
 
 # WT_PROYECTO: para que el lanzador sepa donde esta el proyecto
-if ($PSScriptRoot) {
-    & setx WT_PROYECTO "$PSScriptRoot" > $null 2>&1
-    Say "         WT_PROYECTO = $PSScriptRoot" DarkGray
-}
+& setx WT_PROYECTO "$raiz" > $null 2>&1
+Say "         WT_PROYECTO = $raiz" DarkGray
 
 # ---------------------------------------------------------------------------
 # Resumen

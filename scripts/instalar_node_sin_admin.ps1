@@ -32,7 +32,17 @@ $ErrorActionPreference = "Continue"
 # Rutas
 # ---------------------------------------------------------------------------
 if ([string]::IsNullOrWhiteSpace($ZipRuta)) {
-    $ZipRuta = Join-Path $PSScriptRoot "node-v26.14.0-win-x64.zip"
+    # El ZIP puede estar en vendor\ (estructura nueva) o junto al script
+    $raiz = Split-Path -Parent $PSScriptRoot
+    $candidatosZip = @()
+    if ($raiz)          { $candidatosZip += (Join-Path $raiz "vendor\node-v26.14.0-win-x64.zip") }
+    if ($raiz)          { $candidatosZip += (Join-Path $raiz "node-v26.14.0-win-x64.zip") }
+    if ($PSScriptRoot)  { $candidatosZip += (Join-Path $PSScriptRoot "node-v26.14.0-win-x64.zip") }
+
+    foreach ($c in $candidatosZip) {
+        if (Test-Path $c) { $ZipRuta = $c; break }
+    }
+    if ([string]::IsNullOrWhiteSpace($ZipRuta)) { $ZipRuta = $candidatosZip[0] }
 }
 if ([string]::IsNullOrWhiteSpace($DestinoBase)) {
     $DestinoBase = Join-Path $env:TEMP "wt-node26"

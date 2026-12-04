@@ -35,7 +35,10 @@ function Say($msg, $color = "Gray") {
 }
 
 $aqui = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
-$origenMd = Join-Path $aqui "NODE-EMPIEZA-AQUI.md"
+$raiz = Split-Path -Parent $aqui
+if ([string]::IsNullOrWhiteSpace($raiz)) { $raiz = $aqui }
+$origenMd = Join-Path $raiz "docs\NODE-EMPIEZA-AQUI.md"
+if (-not (Test-Path $origenMd)) { $origenMd = Join-Path $aqui "NODE-EMPIEZA-AQUI.md" }
 
 # ---------------------------------------------------------------------------
 # Contenido de emergencia (si el .md original ya no existe)
@@ -86,7 +89,7 @@ if (Test-Path $origenMd) {
 
 # Sustituir el marcador por la carpeta real de ESTE equipo.
 # Asi el .md del repo puede versionarse sin rutas ni nombres de usuario.
-$contenido = $contenido -replace '__CARPETA__', $aqui
+$contenido = $contenido -replace '__CARPETA__', $raiz
 $contenido = $contenido -replace '<usuario>', $env:USERNAME
 
 # ---------------------------------------------------------------------------
@@ -168,12 +171,12 @@ if ($perfil) {
         "    $nodeExe",
         "",
         "Uso rapido desde Python:",
-        '    python -c "import sys;sys.path.insert(0,r''' + $aqui + ''');from wt_node import run_node;print(run_node([''--version'']).stdout)"',
+        '    python -c "import sys;sys.path.insert(0,r''' + (Join-Path $raiz 'lib') + ''');from wt_node import run_node;print(run_node([''--version'']).stdout)"',
         "",
         "Si node.exe no existe, reinstala:",
-        "    cd `"$aqui`"",
-        "    powershell -ExecutionPolicy Bypass -File .\instalar_node_sin_admin.ps1",
-        "    powershell -ExecutionPolicy Bypass -File .\configurar_node_global.ps1",
+        "    cd `"$raiz`"",
+        "    powershell -ExecutionPolicy Bypass -File .\scripts\instalar_node_sin_admin.ps1",
+        "    powershell -ExecutionPolicy Bypass -File .\scripts\configurar_node_global.ps1",
         ""
     ) -join "`r`n"
     try {
@@ -199,11 +202,11 @@ $beacon = [ordered]@{
     node_version      = if ($nodeExe) { (& $nodeExe --version 2>$null) } else { $null }
     documentacion     = @($escritos)
     documento_principal = if ($perfil) { Join-Path $perfil "NODE-EMPIEZA-AQUI.md" } else { $origenMd }
-    modulo_python     = Join-Path $aqui "wt_node.py"
-    proyecto          = $aqui
+    modulo_python     = Join-Path $raiz "lib\wt_node.py"
+    proyecto          = $raiz
     reinstalar        = @(
-        "powershell -ExecutionPolicy Bypass -File `"$(Join-Path $aqui 'instalar_node_sin_admin.ps1')`"",
-        "powershell -ExecutionPolicy Bypass -File `"$(Join-Path $aqui 'configurar_node_global.ps1')`""
+        "powershell -ExecutionPolicy Bypass -File `"$(Join-Path $raiz 'scripts\instalar_node_sin_admin.ps1')`"",
+        "powershell -ExecutionPolicy Bypass -File `"$(Join-Path $raiz 'scripts\configurar_node_global.ps1')`""
     )
     bloqueos = [ordered]@{
         node_exe_fuera_de_temp = "WinError 1260"
@@ -216,7 +219,7 @@ $beacon = [ordered]@{
 
 $beaconJson = $beacon | ConvertTo-Json -Depth 6
 $beaconDestinos = @(
-    (Join-Path $aqui ".node-beacon.json")
+    (Join-Path $raiz ".node-beacon.json")
 )
 if ($nodeHome) { $beaconDestinos += (Join-Path (Split-Path $nodeHome -Parent) ".node-beacon.json") }
 

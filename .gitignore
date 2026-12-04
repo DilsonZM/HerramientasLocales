@@ -67,6 +67,8 @@ desktop.ini
 
 # --- Excepciones: SI queremos versionar estos ------------------------------
 !.gitignore
-!README.md
-!MANUAL-INSTALACION-NODE-OTRO-EQUIPO.md
-!NODE-EMPIEZA-AQUI.md
+!docs/*.md
+!lib/*.py
+!tests/*.py
+!tools/*.py
+!scripts/*

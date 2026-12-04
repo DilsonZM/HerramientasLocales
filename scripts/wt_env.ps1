@@ -50,11 +50,15 @@ ${global:WtNodeHome} = Get-WtNodeHome
 # DISPARADOR UNICO (se define ANTES de saber si Node existe:
 # si Node falta, es justo cuando mas falta hace poder ejecutar `wt`)
 # ---------------------------------------------------------------------------
-${global:WtCarpeta} = $PSScriptRoot
-if ([string]::IsNullOrWhiteSpace(${global:WtCarpeta})) {
-    ${global:WtCarpeta} = Split-Path -Parent $MyInvocation.MyCommand.Path
+# Este archivo vive en <proyecto>\scripts\, asi que la raiz es el padre.
+${global:WtScripts} = $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace(${global:WtScripts})) {
+    ${global:WtScripts} = Split-Path -Parent $MyInvocation.MyCommand.Path
 }
-${global:WtSetupPs1} = Join-Path ${global:WtCarpeta} "wt_setup.ps1"
+${global:WtCarpeta} = Split-Path -Parent ${global:WtScripts}
+if ([string]::IsNullOrWhiteSpace(${global:WtCarpeta})) { ${global:WtCarpeta} = ${global:WtScripts} }
+
+${global:WtSetupPs1} = Join-Path ${global:WtScripts} "wt_setup.ps1"
 
 function global:wt {
     <#
@@ -87,11 +91,11 @@ Set-Alias -Name wt-node -Value wt -Scope Global -Force
 
 function global:wt-ayuda {
     <# Muestra el README en consola. #>
-    $md = Join-Path ${global:WtCarpeta} "README.md"
+    $md = Join-Path ${global:WtCarpeta} "docs\README.md"
     if (Test-Path $md) {
         Get-Content $md -Encoding UTF8 | ForEach-Object { Write-Host $_ }
     } else {
-        Write-Host "README.md no encontrado en ${global:WtCarpeta}" -ForegroundColor Yellow
+        Write-Host "README.md no encontrado en ${global:WtCarpeta}\docs" -ForegroundColor Yellow
     }
 }
 
@@ -168,7 +172,11 @@ function global:wt-doc {
     <# Abre el documento de ayuda para agentes. #>
     $doc = Join-Path $env:USERPROFILE "NODE-EMPIEZA-AQUI.md"
     if (Test-Path $doc) { Start-Process notepad.exe $doc }
-    else { Write-Host "No existe $doc  ->  ejecuta: wt" -ForegroundColor Yellow }
+    else {
+        $alt = Join-Path ${global:WtCarpeta} "docs\NODE-EMPIEZA-AQUI.md"
+        if (Test-Path $alt) { Start-Process notepad.exe $alt }
+        else { Write-Host "No existe $doc  ->  ejecuta: wtenv" -ForegroundColor Yellow }
+    }
 }
 
 # ---------------------------------------------------------------------------

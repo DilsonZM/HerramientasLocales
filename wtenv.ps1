@@ -26,21 +26,36 @@
 $ErrorActionPreference = "Continue"
 
 # ---------------------------------------------------------------------------
-# Localizar la carpeta del proyecto
+# Localizar wt_env.ps1
 # ---------------------------------------------------------------------------
-# Orden: $env:WT_PROYECTO -> junto a este script -> rutas por defecto
+# Orden:
+#   1. $env:WT_PROYECTO\scripts\wt_env.ps1
+#   2. <padre de este script>\scripts\wt_env.ps1   (si vive en la raiz)
+#   3. <este script>\scripts\wt_env.ps1            (si vive en la raiz)
+#   4. $env:WT_PROYECTO\wt_env.ps1                 (estructura plana antigua)
+#   5. %USERPROFILE%\Documents\Agentes\WorkTrack\scripts\wt_env.ps1
 $candidatos = @()
 
-if ($env:WT_PROYECTO) { $candidatos += $env:WT_PROYECTO }
-if ($PSScriptRoot)    { $candidatos += $PSScriptRoot }
-$candidatos += (Join-Path $env:USERPROFILE "Documents\Agentes\WorkTrack")
+if ($env:WT_PROYECTO) {
+    $candidatos += (Join-Path $env:WT_PROYECTO "scripts\wt_env.ps1")
+    $candidatos += (Join-Path $env:WT_PROYECTO "wt_env.ps1")
+}
+if ($PSScriptRoot) {
+    $padre = Split-Path -Parent $PSScriptRoot
+    $candidatos += (Join-Path $PSScriptRoot "wt_env.ps1")
+    $candidatos += (Join-Path $PSScriptRoot "scripts\wt_env.ps1")
+    if ($padre) {
+        $candidatos += (Join-Path $padre "scripts\wt_env.ps1")
+        $candidatos += (Join-Path $padre "wt_env.ps1")
+    }
+}
+$candidatos += (Join-Path $env:USERPROFILE "Documents\Agentes\WorkTrack\scripts\wt_env.ps1")
+$candidatos += (Join-Path $env:USERPROFILE "Documents\Agentes\WorkTrack\wt_env.ps1")
 
 $wtEnv = $null
-$proyecto = $null
 foreach ($c in $candidatos) {
     if ([string]::IsNullOrWhiteSpace($c)) { continue }
-    $posible = Join-Path $c "wt_env.ps1"
-    if (Test-Path $posible) { $wtEnv = $posible; $proyecto = $c; break }
+    if (Test-Path $c) { $wtEnv = $c; break }
 }
 
 Write-Host ""
@@ -53,7 +68,7 @@ if (-not $wtEnv) {
     Write-Host "  Buscado en:" -ForegroundColor Yellow
     foreach ($c in $candidatos) { Write-Host "    $c" -ForegroundColor DarkGray }
     Write-Host ""
-    Write-Host "  Define la carpeta correcta y reintenta:" -ForegroundColor Yellow
+    Write-Host "  Define la carpeta del proyecto y reintenta:" -ForegroundColor Yellow
     Write-Host '      $env:WT_PROYECTO = "C:\ruta\al\proyecto"' -ForegroundColor White
     Write-Host '      & "$env:USERPROFILE\wtenv.ps1"' -ForegroundColor White
     Write-Host ""
@@ -62,6 +77,8 @@ if (-not $wtEnv) {
 
 # Cargar el entorno (dot-source: define las funciones en el ambito global)
 . $wtEnv
+
+$proyecto = Split-Path -Parent (Split-Path -Parent $wtEnv)
 
 Write-Host "  Entorno cargado desde: $proyecto" -ForegroundColor Green
 Write-Host ""

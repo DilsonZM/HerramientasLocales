@@ -64,6 +64,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 # ---------------------------------------------------------------------------
 $carpetas = @(
     "$env:TEMP",
+    (Join-Path (Split-Path $PSScriptRoot -Parent) "vendor"),
     (Split-Path $PSScriptRoot -Parent),
     $PSScriptRoot
 )

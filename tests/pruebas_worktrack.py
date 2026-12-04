@@ -14,8 +14,16 @@ guardada (ver guardar_sesion.py) o hacer el login manual en modo headed.
 from __future__ import annotations
 
 import re
+import sys
+from pathlib import Path
 
 import pytest
+
+# Los modulos viven en <proyecto>\lib\ ; esta prueba en <proyecto>\tests\
+_RAIZ = Path(__file__).resolve().parent.parent
+_LIB = _RAIZ / "lib"
+if str(_LIB) not in sys.path:
+    sys.path.insert(0, str(_LIB))
 
 from wt_browser import navegador
 

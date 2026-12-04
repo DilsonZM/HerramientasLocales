@@ -1,0 +1,340 @@
+# WorkTrack · Herramientas portables para Windows con GPO restrictiva
+
+> **Node.js + Git + Playwright sin permisos de administrador**, en un equipo donde la
+> política de grupo bloquea los ejecutables fuera de `%TEMP%`.
+>
+> **Estado:** ✅ funcionando y verificado (Node v26.14.0 · Git 2.56.1 · npm 11.21.3)
+
+---
+
+## 🚀 Empieza por aquí
+
+### En este equipo (ya instalado)
+
+```powershell
+wtenv            # carga el entorno en la terminal actual
+node --version   # v26.14.0
+git --version    # git version 2.56.1.windows.2
+```
+
+### En un equipo nuevo
+
+```powershell
+# 1. Clona (o copia) este repositorio
+git clone https://github.com/DilsonZM/HerramientasLocales.git
+cd HerramientasLocales
+
+# 2. Consigue los binarios (vendor\ o la Release de GitHub)
+#    vendor\node-v26.14.0-win-x64.zip
+#    vendor\MinGit-2.56.1.2-64-bit.zip
+
+# 3. Instala todo
+powershell -ExecutionPolicy Bypass -File .\scripts\instalar_node_sin_admin.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\configurar_node_global.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\instalar_git_sin_admin.ps1
+
+# 4. Recarga la terminal y verifica
+wtenv -SoloVerificar
+```
+
+> 📖 **Manual completo paso a paso:** [`MANUAL-INSTALACION-NODE-OTRO-EQUIPO.md`](MANUAL-INSTALACION-NODE-OTRO-EQUIPO.md)
+
+---
+
+## 📂 Estructura del proyecto
+
+```
+HerramientasLocales/
+├── README.md                          ← estás aquí
+├── .gitignore
+├── wtenv.ps1                          ← lanzador sin perfil (raíz del repo)
+│
+├── scripts/                            ← todos los .ps1 ejecutables
+│   ├── wt_env.ps1                     ★ define node/npm/npx/git/wtenv
+│   ├── wt_setup.ps1                   ★ disparador único
+│   ├── wtenv.ps1                      lanzador para terminales sin perfil
+│   ├── instalar_node_sin_admin.ps1    instala Node portable
+│   ├── instalar_git_sin_admin.ps1     instala Git portable (MinGit)
+│   ├── configurar_node_global.ps1     PATH + variables + JSON + baliza
+│   ├── wt_baliza.ps1                  publica el documento de ayuda
+│   ├── subir_release.ps1              sube los ZIPs a GitHub Releases
+│   └── limpiar_rutas.py               quita datos personales de los archivos
+│
+├── lib/                                ← módulos Python importables
+│   ├── wt_node.py                     descubrimiento + ejecución de Node
+│   ├── wt_cert.py                     exporta la CA del proxy corporativo
+│   └── wt_browser.py                  Playwright con Edge del sistema
+│
+├── tests/                              ← pruebas
+│   └── pruebas_worktrack.py           6 pruebas de humo (pytest)
+│
+├── tools/                              ← utilidades sueltas
+│   └── verificar_pdf.py               verificador de PDFs de reportes
+│
+├── docs/                               ← documentación
+│   ├── MANUAL-INSTALACION-NODE-OTRO-EQUIPO.md   manual completo
+│   └── NODE-EMPIEZA-AQUI.md                     ayuda rápida (plantilla)
+│
+└── vendor/                             ← binarios offline (NO versionados)
+    ├── node-v26.14.0-win-x64.zip      ~39 MB
+    └── MinGit-2.56.1.2-64-bit.zip     ~50 MB
+```
+
+> **`vendor/` está en `.gitignore`.** Los ZIPs van como *assets* de GitHub Releases.
+
+---
+
+## 🎛️ Comandos disponibles
+
+### Windows Terminal tiene `wt` acaparado
+
+⚠️ **`wt` es también el ejecutable de Windows Terminal.** Si el perfil no está
+cargado, escribir `wt` abre una **ventana nueva**. Por eso el comando principal
+es **`wtenv`**.
+
+| Comando | Qué hace |
+|---|---|
+| **`wtenv`** | Todo: instala lo que falte, configura y verifica — **recomendado** |
+| `wt-setup` / `wt-node` | Igual que `wtenv` (alias sin colisión) |
+| `wt` | Igual, pero **solo** con el perfil cargado |
+| `wtenv -NoGit` | Solo Node, no toca Git |
+| `wtenv -Forzar` | Reinstala aunque ya funcione |
+| `wtenv -SoloVerificar` | No instala: solo comprueba y resume |
+| `wtenv -SinResumen` | Silencioso |
+| `wt-info` | Estado corto de Node |
+| `wt-git-info` | Estado corto de Git |
+| `wt-diagnostico` | Diagnóstico completo (explica colisiones) |
+| `wt-ayuda` | Imprime este README |
+| `wt-doc` | Abre `NODE-EMPIEZA-AQUI.md` |
+
+### Terminal sin perfil (recién abierta, VS Code viejo...)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\wtenv.ps1"
+```
+
+---
+
+## 🔑 Cómo descubre Node un agente (6 capas)
+
+Cada capa es **independiente**: si una falla, las demás siguen sirviendo.
+
+| # | Capa | Cómo se usa |
+|---|---|---|
+| **1** | **PATH de usuario** | `node --version` desde cualquier carpeta y proceso |
+| **2** | **Variables de entorno** | `NODE_HOME`, `NODE_EXE`, `WT_NODE_HOME`, `WT_NPM_CLI`, `WT_NPX_CLI`, `PLAYWRIGHT_NODEJS_PATH` |
+| **2b** | **TLS del proxy** | `NODE_OPTIONS=--use-system-ca` |
+| **3** | **Descriptor JSON** | `<raíz>\node-env.json` con todas las rutas |
+| **4** | **Módulo Python** | `from wt_node import run_node, run_npm` |
+| **5** | **Baliza** | `%USERPROFILE%\NODE-EMPIEZA-AQUI.md` + `.node-beacon.json` |
+| **6** | **Lanzador** | `%USERPROFILE%\wtenv.ps1` (no necesita perfil) |
+
+### Desde Python (lo más fiable)
+
+```python
+import sys
+sys.path.insert(0, r"C:\Users\<usuario>\Documents\Agentes\WorkTrack\lib")
+
+from wt_node import NODE, NPM_CLI, run_node, run_npm, run_npx, entorno
+
+run_node(["--version"])                 # v26.14.0
+run_npm(["install", "express"])         # funciona sin npm.cmd
+run_npx(["playwright", "--version"])
+```
+
+### Desde PowerShell
+
+```powershell
+node --version                          # v26.14.0
+npm --version                           # 11.21.3
+node "$env:WT_NPM_CLI" install express  # equivalente a npm install
+```
+
+---
+
+## 🔒 La GPO de este equipo: qué está permitido
+
+Verificado empíricamente, no supuesto:
+
+| Elemento | Estado |
+|---|---|
+| `node.exe` / `git.exe` **dentro** de `%TEMP%` | ✅ Permitido |
+| `node.exe` / `git.exe` **fuera** de `%TEMP%` | ❌ `WinError 1260` / *blocked by group policy* |
+| `.cmd` y `.bat` (cualquier ruta) | ❌ **Bloqueados** — no hay `npm.cmd` |
+| `.exe` firmado en `%TEMP%` | ✅ Permitido |
+| `[Environment]::SetEnvironmentVariable` | ❌ `ConstrainedLanguage` |
+| `[math]::Round` / `[Text.StringBuilder]` / `Add-Type` | ❌ `ConstrainedLanguage` |
+| `& setx`, `Expand-Archive`, `Set-ItemProperty HKCU:` | ✅ Permitido |
+
+**Consecuencias obligatorias:**
+
+1. Node y Git **viven en `%TEMP%`** → si limpian temporales, desaparecen. Recuperación: `wtenv`
+2. **No existe `npm.cmd`** → se invoca `node npm-cli.js`
+3. En scripts: **`return`, nunca `exit`** (rompe la consola al hacer dot-source)
+
+---
+
+## 🔐 Certificados: el proxy Netskope
+
+Este equipo usa **Netskope**, que intercepta HTTPS y presenta su propio certificado.
+Windows confía en él, pero **Node y Git no leen el almacén de Windows**.
+
+**Solución aplicada (persistente):**
+
+```
+NODE_OPTIONS = --use-system-ca
+```
+
+Node pasa a usar el almacén de certificados de Windows. Verificado: `npm install express` → **~1.3 s**.
+
+**Git** necesita además:
+
+```ini
+[http]
+    sslBackend = openssl
+    sslCAInfo  = %TEMP%\wt-node26\corp-ca.pem
+```
+
+Alternativa si hiciera falta:
+
+```powershell
+cd lib
+python -m wt_cert      # exporta la CA a %TEMP%\wt-node26\corp-ca.pem
+$env:NODE_EXTRA_CA_CERTS = "$env:TEMP\wt-node26\corp-ca.pem"
+```
+
+> ❌ **Nunca** dejes `NODE_TLS_REJECT_UNAUTHORIZED=0`: desactiva toda la verificación TLS.
+
+---
+
+## 🧪 Pruebas
+
+```powershell
+cd tests
+python -m pytest pruebas_worktrack.py -v
+python -m pytest pruebas_worktrack.py -v --html=reporte.html --self-contained-html
+```
+
+Resultado actual: **6 passed** (~36 s).
+
+### Escribir tus pruebas
+
+```python
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+
+from wt_browser import navegador
+
+with navegador(headless=False) as b:
+    page = b.new_page()
+    page.goto("https://app.hambings.com.co/registro-diario")
+
+    # IMPORTANTE: es una SPA (React). Espera al ELEMENTO, no a networkidle.
+    page.wait_for_selector("#algun-campo", state="visible", timeout=15000)
+    page.fill("#algun-campo", "valor")
+    page.get_by_role("button", name="Guardar").click()
+```
+
+**Reglas:** nunca `networkidle` · siempre `wait_for_selector` · selectores semánticos.
+
+---
+
+## 🧹 Limpieza de datos personales
+
+Antes de subir cambios, comprueba que no haya rutas con tu usuario:
+
+```powershell
+python scripts/limpiar_rutas.py --check   # solo informa
+python scripts/limpiar_rutas.py           # aplica
+```
+
+Sustituye rutas absolutas por marcadores que se resuelven en ejecución:
+
+| Marcador | Se convierte en |
+|---|---|
+| `__CARPETA__` | carpeta raíz del proyecto |
+| `<usuario>` | nombre de usuario de Windows |
+| `%USERPROFILE%` / `%TEMP%` / `%LOCALAPPDATA%` | variables estándar |
+
+---
+
+## 🔄 Si se borra `%TEMP%` (Node y Git desaparecen)
+
+**Un solo comando:**
+
+```powershell
+wtenv
+```
+
+Sin el perfil cargado:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\wtenv.ps1"
+```
+
+Sin nada instalado:
+
+```powershell
+cd <raíz del repo>
+powershell -ExecutionPolicy Bypass -File .\scripts\instalar_node_sin_admin.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\configurar_node_global.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\instalar_git_sin_admin.ps1
+```
+
+El instalador de Node es **idempotente**: si ya existe y funciona, no hace nada.
+
+---
+
+## 📋 Reglas del proyecto (para agentes y colaboradores)
+
+| ❌ NUNCA | ✅ SIEMPRE |
+|---|---|
+| `npm.cmd ...` | `node "$env:WT_NPM_CLI" ...` o `run_npm([...])` |
+| `npx.cmd ...` | `run_npx([...])` |
+| `npm install -g` / `npm link` | Instalar **local** (`npm install --no-save`) |
+| Copiar `node.exe` fuera de `%TEMP%` | Dejarlo en `%TEMP%` |
+| `[Environment]::SetEnvironmentVariable` | `setx` |
+| `[math]::Round` | `[System.Math]::Round` o `-as [int]` |
+| `[Text.StringBuilder]` / `Add-Type` | Cmdlets nativos, o hacerlo en Python |
+| `exit` en scripts dot-sourced | `return` |
+| `NODE_TLS_REJECT_UNAUTHORIZED=0` | `NODE_OPTIONS=--use-system-ca` |
+| Instalar el `.msi` de Node | Usar el `.zip` portable |
+| Leer JSON con `encoding="utf-8"` | `utf-8-sig` (PowerShell 5.1 escribe BOM) |
+| Commitear `node-env.json` / `.node-beacon.json` | Añadirlos a `.gitignore` |
+| Pedir contraseñas o tokens | Nunca. Que el usuario los introduzca él |
+
+---
+
+## 🗂️ Repositorio
+
+- **Código:** https://github.com/DilsonZM/HerramientasLocales
+- **Binarios:** https://github.com/DilsonZM/HerramientasLocales/releases
+
+Los ZIPs de Node y MinGit se publican como *assets* de la Release, no en el árbol
+de código. Eso mantiene el clon en ~100 KB en vez de ~90 MB.
+
+---
+
+## ✅ Estado verificado
+
+```
+OK   CAPA 1  PATH de usuario contiene node
+OK   CAPA 2  4/4 variables de entorno persistidas
+OK   CAPA 2b NODE_OPTIONS = --use-system-ca (proxy Netskope)
+OK   CAPA 3  node-env.json
+OK   CAPA 4  wt_node.py -> v26.14.0
+OK   CAPA 5  baliza en %USERPROFILE%
+OK   CAPA 6  Git -> git version 2.56.1.windows.2
+OK   Ejecucion real: node-ok-v26.14.0
+```
+
+| Componente | Versión | Ruta |
+|---|---|---|
+| Node.js | **v26.14.0** | `%TEMP%\wt-node26\node-v26.14.0-win-x64\` |
+| npm | **11.21.3** | dentro de la carpeta de Node |
+| npx | **11.21.3** | dentro de la carpeta de Node |
+| Git (MinGit) | **2.56.1** | `%TEMP%\wt-git\MinGit\` |
+| Python | 3.15.2 | `%LOCALAPPDATA%\Programs\Python\Python315\` |
+| Playwright | última | `site-packages` de Python |
+| Navegador | **Edge 158** | `C:\Program Files (x86)\Microsoft\Edge\` |

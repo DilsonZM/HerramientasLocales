@@ -40,7 +40,14 @@ $incluirGit = -not $NoGit
 
 $ErrorActionPreference = "Continue"
 
-$aqui = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+# Este script vive en <proyecto>\scripts\. La raiz es el padre.
+$aqui    = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+$scripts = $aqui
+$raiz    = Split-Path -Parent $aqui
+if ([string]::IsNullOrWhiteSpace($raiz)) { $raiz = $aqui }
+$lib     = Join-Path $raiz "lib"
+$docs    = Join-Path $raiz "docs"
+$vendor  = Join-Path $raiz "vendor"
 
 function Titulo($t) {
     Write-Host ""
@@ -103,9 +110,9 @@ if ($nodeExe -and -not $Forzar) {
     }
 
     Paso 1 "Instalando Node portable en %TEMP%"
-    $instalador = Join-Path $aqui "instalar_node_sin_admin.ps1"
+    $instalador = Join-Path $scripts "instalar_node_sin_admin.ps1"
     if (-not (Test-Path $instalador)) {
-        Fallo "No existe instalar_node_sin_admin.ps1 en $aqui"
+        Fallo "No existe instalar_node_sin_admin.ps1 en $scripts"
         return
     }
     & powershell -ExecutionPolicy Bypass -File $instalador
@@ -122,7 +129,7 @@ if ($nodeExe -and -not $Forzar) {
 # ---------------------------------------------------------------------------
 if (-not $SoloVerificar) {
     Paso 2 "Configurando PATH, variables y baliza"
-    $config = Join-Path $aqui "configurar_node_global.ps1"
+    $config = Join-Path $scripts "configurar_node_global.ps1"
     if (Test-Path $config) {
         & powershell -ExecutionPolicy Bypass -File $config -Quiet
         Ok "Configuracion aplicada (5 capas)"
@@ -160,14 +167,14 @@ if ($tls -like "*--use-system-ca*") { Ok "CAPA 2b NODE_OPTIONS = --use-system-ca
 else { Aviso "CAPA 2b NODE_OPTIONS sin --use-system-ca -> npm fallara con SELF_SIGNED_CERT_IN_CHAIN" }
 
 # CAPA 3 - descriptor JSON
-$jsonProyecto = Join-Path $aqui "node-env.json"
+$jsonProyecto = Join-Path $raiz "node-env.json"
 if (Test-Path $jsonProyecto) { Ok ("CAPA 3  " + $jsonProyecto) }
 else { Aviso "CAPA 3  node-env.json ausente" }
 
 # CAPA 4 - modulo Python
 $py = Get-Command python -ErrorAction SilentlyContinue
 if ($py) {
-    $salida = & python -c "import sys;sys.path.insert(0,r'$aqui');from wt_node import run_node;print(run_node(['--version']).stdout.strip())" 2>&1
+    $salida = & python -c "import sys;sys.path.insert(0,r'$lib');from wt_node import run_node;print(run_node(['--version']).stdout.strip())" 2>&1
     if ($salida -match "^v\d") { Ok ("CAPA 4  wt_node.py -> " + $salida) }
     else { Aviso ("CAPA 4  wt_node.py respondio: " + $salida) }
 } else {
@@ -176,7 +183,7 @@ if ($py) {
 
 # CAPA 5 - baliza
 $docPerfil = Join-Path $env:USERPROFILE "NODE-EMPIEZA-AQUI.md"
-$beacon    = Join-Path $aqui ".node-beacon.json"
+$beacon    = Join-Path $raiz ".node-beacon.json"
 $balizaOk = (Test-Path $docPerfil) -and (Test-Path $beacon)
 if ($balizaOk)  { Ok ("CAPA 5  baliza en " + $docPerfil) }
 else            { Aviso "CAPA 5  baliza incompleta" }
@@ -235,7 +242,7 @@ if ($incluirGit) {
         Ok ("Git ya funciona: " + (& $gitExe --version))
         Dato $gitExe
     } elseif (-not $SoloVerificar) {
-        $instGit = Join-Path $aqui "instalar_git_sin_admin.ps1"
+        $instGit = Join-Path $scripts "instalar_git_sin_admin.ps1"
         if (Test-Path $instGit) {
             & powershell -ExecutionPolicy Bypass -File $instGit -Quiet
             $gitExe = Get-GitOperativo

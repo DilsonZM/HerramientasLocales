@@ -41,6 +41,9 @@ function Titulo($t) {
 }
 
 $aqui = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+$raiz = Split-Path -Parent $aqui
+if ([string]::IsNullOrWhiteSpace($raiz)) { $raiz = $aqui }
+$vendor = Join-Path $raiz "vendor"
 
 # ---------------------------------------------------------------------------
 # Configuracion
@@ -56,6 +59,7 @@ $marker     = Join-Path $gitRaiz "ACTIVE_GIT.txt"
 $urlRemota  = "https://github.com/git-for-windows/git/releases/download/$gitTag/$zipNombre"
 $zipLocal   = Join-Path $gitRaiz $zipNombre            # copia offline junto a Git
 $zipTemp    = Join-Path $env:TEMP $zipNombre
+$zipVendor  = Join-Path $vendor $zipNombre             # copia offline del repo
 
 Titulo "Git portable para %TEMP% (sin admin)"
 
@@ -81,7 +85,7 @@ Say ""
 Say "[1] Obteniendo MinGit $gitVersion"
 
 $zip = $null
-foreach ($c in @($zipLocal, $zipTemp)) {
+foreach ($c in @($zipVendor, $zipLocal, $zipTemp)) {
     if (Test-Path $c) {
         $mb = [int]((Get-Item $c).Length / 1MB)
         if ($mb -ge 40) { $zip = $c; Say "    Usando ZIP existente: $c ($mb MB)" Green; break }
@@ -274,7 +278,7 @@ if (-not (Test-Path $pemCa)) {
     $py = Get-Command python -ErrorAction SilentlyContinue
     if ($py) {
         Say "    Generando CA corporativa con wt_cert.py..." DarkGray
-        & python -c "import sys;sys.path.insert(0,r'$aqui');import wt_cert;wt_cert.exportar_ca()" 2>$null | Out-Null
+        & python -c "import sys;sys.path.insert(0,r'$(Join-Path $raiz 'lib')');import wt_cert;wt_cert.exportar_ca()" 2>$null | Out-Null
     }
 }
 

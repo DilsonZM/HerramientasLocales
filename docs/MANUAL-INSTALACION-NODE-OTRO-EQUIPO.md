@@ -7,7 +7,6 @@
 > **Alcance:** SOLO Node.js. (Git, Playwright y el resto van en documentos aparte.)
 >
 > **Verificado en:** Windows 10/11 + PowerShell 5.1 Desktop en modo `ConstrainedLanguage`.
-
 ---
 
 ## ÍNDICE
@@ -194,25 +193,41 @@ node-v26.14.0-win-x64.zip
 
 ### Estructura de archivos que el bot debe crear
 
-Crea una carpeta de trabajo (por ejemplo `C:\Users\<usuario>\Documents\Agentes\WorkTrack`)
-con **estos 5 archivos**:
+La estructura del repositorio es:
+
+```
+<proyecto>/
+├── scripts/          <- todos los .ps1
+├── lib/              <- modulos Python
+├── tests/            <- pruebas
+├── tools/            <- utilidades
+├── docs/             <- documentacion
+└── vendor/           <- ZIPs offline (NO versionados)
+```
+
+Los archivos que importan para esta instalacion:
 
 | Archivo | Obligatorio | Función |
 |---|---|---|
-| `node-v26.14.0-win-x64.zip` | ✅ Sí | El ZIP descargado (§3) |
-| `instalar_node_sin_admin.ps1` | ✅ Sí | Instala y registra (§11.1) |
-| `configurar_node_global.ps1` | ✅ Sí | Las 5 capas + TLS (§11.2) |
-| `wt_env.ps1` | ✅ Sí | Alias `node`/`npm`/`npx`/`wt` (§11.3) |
-| `wt_node.py` | ⭐ Recomendado | Descubrimiento desde Python (§11.4) |
+| `vendor\node-v26.14.0-win-x64.zip` | ✅ Sí | El ZIP descargado (§3) |
+| `scripts\instalar_node_sin_admin.ps1` | ✅ Sí | Instala y registra (§11.1) |
+| `scripts\configurar_node_global.ps1` | ✅ Sí | Las 6 capas + TLS (§11.2) |
+| `scripts\wt_env.ps1` | ✅ Sí | Alias `node`/`npm`/`npx`/`wtenv` (§11.3) |
+| `scripts\wtenv.ps1` | ⭐ Recomendado | Lanzador sin perfil (§11.5) |
+| `lib\wt_node.py` | ⭐ Recomendado | Descubrimiento desde Python (§11.4) |
 
 ---
 
 ### PASO 1 — Descargar el ZIP (si no está)
 
-Ver §3. El ZIP debe quedar en la **misma carpeta** que los scripts.
+Ver §3. El ZIP debe quedar en la carpeta **`vendor\`** del proyecto.
 
 ```powershell
-$zip = Join-Path "C:\Users\<usuario>\Documents\Agentes\WorkTrack" "node-v26.14.0-win-x64.zip"
+$raiz = "C:\Users\<usuario>\Documents\Agentes\WorkTrack"
+$vendor = Join-Path $raiz "vendor"
+New-Item -ItemType Directory $vendor -Force | Out-Null
+$zip = Join-Path $vendor "node-v26.14.0-win-x64.zip"
+
 if (-not (Test-Path $zip)) {
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
     Invoke-WebRequest `
@@ -226,12 +241,11 @@ if (-not (Test-Path $zip)) {
 
 ### PASO 2 — Crear los scripts
 
-Copia el contenido de §11.1 y §11.2 en los `.ps1` correspondientes.
+Copia el contenido de §11.1 y §11.2 en los archivos correspondientes de **`scripts\`**.
 
-> **Atención a las rutas internas:** si la carpeta de trabajo NO es
-> `C:\Users\<usuario>\Documents\Agentes\WorkTrack`, hay que ajustar:
-> - En `wt_env.ps1`: nada (usa `$PSScriptRoot`).
-> - En `configurar_node_global.ps1`: nada (usa `$PSScriptRoot` y `$env:TEMP`).
+> **Atención a las rutas internas:** los scripts usan `$PSScriptRoot` y detectan
+> la raíz del proyecto como el **padre** de `scripts\`. No hay rutas absolutas
+> que ajustar, salvo:
 > - En el **perfil de PowerShell**: la ruta del §6.
 
 ---
@@ -240,7 +254,7 @@ Copia el contenido de §11.1 y §11.2 en los `.ps1` correspondientes.
 
 ```powershell
 cd "C:\Users\<usuario>\Documents\Agentes\WorkTrack"
-powershell -ExecutionPolicy Bypass -File .\instalar_node_sin_admin.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\instalar_node_sin_admin.ps1
 ```
 
 **Qué hace, en orden:**
@@ -284,10 +298,10 @@ Revisa `$env:TEMP` y vuelve a ejecutar.
 
 ---
 
-### PASO 4 — Configurar las 5 capas
+### PASO 4 — Configurar las capas
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\configurar_node_global.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\configurar_node_global.ps1
 ```
 
 **Qué hace:**
@@ -348,7 +362,7 @@ $dir = Split-Path $perfil -Parent
 if (-not (Test-Path $dir)) { New-Item -ItemType Directory $dir -Force | Out-Null }
 if (-not (Test-Path $perfil)) { New-Item -ItemType File $perfil -Force | Out-Null }
 
-$linea = ". 'C:\Users\<usuario>\Documents\Agentes\WorkTrack\wt_env.ps1'"
+$linea = ". 'C:\Users\<usuario>\Documents\Agentes\WorkTrack\scripts\wt_env.ps1'"
 if (-not ((Get-Content $perfil -Raw -ErrorAction SilentlyContinue) -like "*wt_env.ps1*")) {
     Add-Content -Path $perfil -Value "`r`n$linea" -Encoding UTF8
 }
@@ -373,7 +387,7 @@ Si `npm --version` falla → **la función `npm` no cargó**. Comprueba:
 ```powershell
 Get-Command npm -ErrorAction SilentlyContinue    # debe ser Function, no Application
 ```
-Si no existe: `. "C:\...\wt_env.ps1"` a mano, y revisa el perfil (§9.2).
+Si no existe: `. "C:\...\scripts\wt_env.ps1"` a mano, y revisa el perfil (§9.2).
 
 ---
 
@@ -493,7 +507,7 @@ En `$PROFILE.CurrentUserAllHosts` (`...\Documents\WindowsPowerShell\Microsoft.Po
 ### Cargar manualmente (sin perfil)
 
 ```powershell
-. "C:\Users\<usuario>\Documents\Agentes\WorkTrack\wt_env.ps1"
+. "C:\Users\<usuario>\Documents\Agentes\WorkTrack\scripts\wt_env.ps1"
 ```
 
 ### Comprobar que cargaron
@@ -762,7 +776,7 @@ Get-Command npm -ErrorAction SilentlyContinue | Select-Object CommandType
 |---|---|
 | `Function` | ✅ Correcto |
 | `Application` (`.cmd`) | La GPO lo bloqueará → elimina ese `.cmd` del PATH |
-| Nada | Cargar perfil: `. "...\wt_env.ps1"` |
+| Nada | Cargar perfil: `. "...\scripts\wt_env.ps1"` |
 
 ### 9.3 `El sistema no puede ejecutar el archivo .cmd` / `.bat`
 
@@ -962,14 +976,19 @@ Copia esta lista y márcala conforme avances.
 
 ```
 C:\Users\<usuario>\Documents\Agentes\WorkTrack\
-├── node-v26.14.0-win-x64.zip        (39 MB, instalación offline)
-├── instalar_node_sin_admin.ps1
-├── configurar_node_global.ps1
-├── wt_env.ps1
-├── wt_node.py
-├── node-env.json                     (generado)
-├── .node-beacon.json                 (generado)
-└── NODE-EMPIEZA-AQUI.md              (documento de ayuda)
+├── scripts\
+│   ├── wt_env.ps1
+│   ├── wt_setup.ps1
+│   ├── wtenv.ps1
+│   ├── instalar_node_sin_admin.ps1
+│   └── configurar_node_global.ps1
+├── lib\
+│   └── wt_node.py
+├── docs\
+│   └── MANUAL-INSTALACION-NODE-OTRO-EQUIPO.md
+├── vendor\
+│   ├── node-v26.14.0-win-x64.zip        (39 MB, instalación offline)
+│   └── MinGit-2.56.1.2-64-bit.zip
 
 %TEMP%\wt-node26\
 ├── ACTIVE_NODE.txt                   (marcador)

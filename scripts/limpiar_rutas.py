@@ -14,30 +14,33 @@ Marcadores:
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
+RAIZ = AQUI.parent   # <proyecto>\scripts -> <proyecto>
 
-# Archivos versionados que DEBEN quedar sin datos personales
+# Archivos versionados que DEBEN quedar sin datos personales (rutas relativas a RAIZ)
 OBJETIVO = [
-    "NODE-EMPIEZA-AQUI.md",
-    "README.md",
-    "MANUAL-INSTALACION-NODE-OTRO-EQUIPO.md",
-    "wt_baliza.ps1",
-    "wt_env.ps1",
-    "wt_setup.ps1",
-    "wt_node.py",
-    "wt_cert.py",
-    "wt_browser.py",
-    "wt_baliza.ps1",
-    "instalar_git_sin_admin.ps1",
-    "instalar_node_sin_admin.ps1",
-    "configurar_node_global.ps1",
-    "subir_release.ps1",
-    "pruebas_worktrack.py",
-    "verificar_pdf.py",
+    "docs/NODE-EMPIEZA-AQUI.md",
+    "docs/README.md",
+    "docs/MANUAL-INSTALACION-NODE-OTRO-EQUIPO.md",
+    "scripts/wt_baliza.ps1",
+    "scripts/wt_env.ps1",
+    "scripts/wt_setup.ps1",
+    "scripts/wtenv.ps1",
+    "scripts/configurar_node_global.ps1",
+    "scripts/instalar_git_sin_admin.ps1",
+    "scripts/instalar_node_sin_admin.ps1",
+    "scripts/subir_release.ps1",
+    "scripts/limpiar_rutas.py",
+    "lib/wt_node.py",
+    "lib/wt_cert.py",
+    "lib/wt_browser.py",
+    "tests/pruebas_worktrack.py",
+    "tools/verificar_pdf.py",
 ]
 
 # Archivos GENERADOS: no se tocan (estan en .gitignore)
@@ -81,8 +84,8 @@ def limpiar_texto(texto: str, usuario: str, carpeta: str) -> tuple[str, int]:
 
 def main() -> int:
     solo_check = "--check" in sys.argv
-    usuario = "dzuleta2"
-    carpeta = str(AQUI)
+    usuario = os.environ.get("USERNAME") or os.environ.get("USER") or ""
+    carpeta = str(RAIZ)
 
     print()
     print("  limpiar_rutas - quitar datos personales de los archivos versionados")
@@ -94,7 +97,7 @@ def main() -> int:
 
     total_global = 0
     for nombre in OBJETIVO:
-        f = AQUI / nombre
+        f = RAIZ / nombre
         if not f.is_file():
             continue
         original = f.read_text(encoding="utf-8")
