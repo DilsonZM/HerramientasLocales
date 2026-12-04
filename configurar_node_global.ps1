@@ -215,6 +215,34 @@ if ($scriptBaliza -and (Test-Path $scriptBaliza)) {
 }
 
 # ---------------------------------------------------------------------------
+# CAPA 6 - Lanzador en el perfil del usuario
+# ---------------------------------------------------------------------------
+# Copia wtenv.ps1 a %USERPROFILE% para poder invocarlo por ruta completa
+# desde una terminal que NO tenga el perfil cargado.
+Say ""
+Say "[CAPA 6] Lanzador en el perfil..." Cyan
+
+$lanzadorOrigen = if ($PSScriptRoot) { Join-Path $PSScriptRoot "wtenv.ps1" } else { $null }
+if ($lanzadorOrigen -and (Test-Path $lanzadorOrigen)) {
+    $lanzadorDestino = Join-Path $env:USERPROFILE "wtenv.ps1"
+    try {
+        Copy-Item $lanzadorOrigen $lanzadorDestino -Force -ErrorAction Stop
+        Say "         $lanzadorDestino" DarkGray
+        Say "         Uso: powershell -ExecutionPolicy Bypass -File `"$lanzadorDestino`"" DarkGray
+    } catch {
+        Say "         [X] No se pudo copiar: $($_.Exception.Message)" DarkYellow
+    }
+} else {
+    Say "         [!] No se encontro wtenv.ps1" DarkYellow
+}
+
+# WT_PROYECTO: para que el lanzador sepa donde esta el proyecto
+if ($PSScriptRoot) {
+    & setx WT_PROYECTO "$PSScriptRoot" > $null 2>&1
+    Say "         WT_PROYECTO = $PSScriptRoot" DarkGray
+}
+
+# ---------------------------------------------------------------------------
 # Resumen
 # ---------------------------------------------------------------------------
 Titulo "CONFIGURACION COMPLETA"

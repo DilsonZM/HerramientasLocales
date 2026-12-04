@@ -358,44 +358,61 @@ carpeta al PATH del registro, y eso solo lo ven los procesos **nuevos**.
 ### Solucion inmediata (sin cerrar nada)
 
 ```powershell
-cd C:\          # el hook del perfil recarga el PATH
-git --version
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\wtenv.ps1"
 ```
 
-O carga el entorno a mano:
+Eso carga TODO el entorno en la terminal actual, incluso sin perfil.
+
+### Si tampoco asi
 
 ```powershell
-. "__CARPETA__\wt_env.ps1"
-git --version
+& "$env:TEMP\wt-git\MinGit\cmd\git.exe" --version
+& "$env:TEMP\wt-node26\node-v26.14.0-win-x64\node.exe" --version
 ```
 
 ### Solucion definitiva
 
-Cierra y abre la terminal (o VS Code entero). Las nuevas sesiones ya lo tienen.
-
-### Si sigue fallando
-
-```powershell
-wt              # reinstala y reconfigura Node + Git
-```
-
-o usa la ruta completa, que siempre funciona:
-
-```powershell
-& "$env:TEMP\wt-git\MinGit\cmd\git.exe" --version
-```
+Cierra y abre la terminal. Las nuevas sesiones cargan el perfil automaticamente.
 
 ### Verificar que el perfil carga bien
 
 ```powershell
-Get-Command git | Select-Object Name, CommandType
+Get-Command git, node, wtenv | Select-Object Name, CommandType
 ```
 
-Debe decir `CommandType : Function`.
+Todos deben salir como `Function` o `Alias` (nunca `Application` para `wtenv`).
 
-> **Por que no es `.exe`:** el PATH tiene `cmd\`, pero al abrir PowerShell
-> suele ganar la **funcion** de `wt_env.ps1` (las funciones tienen prioridad
-> sobre los ejecutables en la misma sesion). Ambas rutas funcionan.
+---
+
+## 10.b Terminal abierta antes de instalar: `wtenv` no se reconoce
+
+### Por que pasa
+
+`wtenv` es un **alias** que define el perfil de PowerShell. Si la terminal
+se abrio antes de existir el perfil, el alias no está en esa sesión.
+
+### Solucion: lanzador por ruta completa
+
+Hay un **script real** en `%USERPROFILE%\wtenv.ps1` que no depende del perfil:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\wtenv.ps1"
+```
+
+Funciona desde **cualquier carpeta**, sin perfil, sin PATH configurado.
+
+### Si cambiaste el proyecto de sitio
+
+```powershell
+$env:WT_PROYECTO = "C:\ruta\al\proyecto"
+& "$env:USERPROFILE\wtenv.ps1"
+```
+
+### Nota tecnica
+
+Las variables internas de `wt_env.ps1` son **globales** (`$global:WtNodeHome`,
+etc.) en vez de `$script:`. Asi sobreviven cuando el archivo se carga con
+dot-source desde `wtenv.ps1` y el script temporal termina.
 
 ---
 
