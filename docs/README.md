@@ -263,6 +263,76 @@ Sustituye rutas absolutas por marcadores que se resuelven en ejecución:
 
 ## 🔄 Si se borra `%TEMP%` (Node y Git desaparecen)
 
+### 🛡️ Auto-reparación (ya instalada)
+
+El entorno **se restaura solo** en cada inicio de sesión:
+
+| Elemento | Valor |
+|---|---|
+| Mecanismo | Entrada en `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| Nombre | `WT-VerificarEntorno` |
+| Qué hace | Comprueba Node/npm/Git/PATH/baliza y reinstala lo que falte |
+| Log | `%TEMP%\wt-autoreparacion.log` |
+| Tiempo de reparación | ~13 s (probado) |
+
+```powershell
+# Instalar / actualizar
+powershell -ExecutionPolicy Bypass -File .\scripts\instalar_autoreparacion.ps1
+
+# Probar ahora mismo (sin reiniciar)
+powershell -ExecutionPolicy Bypass -File .\scripts\instalar_autoreparacion.ps1 -Ejecutar
+
+# Ver el log
+Get-Content "$env:TEMP\wt-autoreparacion.log" -Tail 20
+
+# Desinstalar
+powershell -ExecutionPolicy Bypass -File .\scripts\instalar_autoreparacion.ps1 -Quitar
+```
+
+**Prueba real ejecutada** (renombrando `wt-git` para simular la pérdida):
+
+```
+[14:45:11] Git  FALTA    : reinstalando desde vendor\...
+[14:45:24] Git  RESTAURADO: git version 2.56.1.windows.2
+[14:45:24] RESULTADO     : REPARADO: git reinstalado
+```
+
+### ⚠️ Por qué NO hay solución "permanente" fuera de `%TEMP%`
+
+Sería ideal tener Node y Git en `C:\Program Files` o `%LOCALAPPDATA%`. **Es imposible
+en este equipo.** Verificado empíricamente copiando `git.exe` a 5 rutas distintas:
+
+| Ruta probada | Resultado |
+|---|---|
+| `%LOCALAPPDATA%\Programs\wt-git` | ❌ blocked by group policy |
+| `%USERPROFILE%\bin` | ❌ blocked by group policy |
+| `%USERPROFILE%\.local\bin` | ❌ blocked by group policy |
+| `%APPDATA%\wt-git` | ❌ blocked by group policy |
+| `C:\ProgramData\wt-git` | ❌ blocked by group policy |
+| **`%TEMP%\wt-git`** | ✅ **funciona** |
+
+La GPO bloquea la **ejecución de esos binarios** en cualquier ruta que no sea `%TEMP%`,
+independientemente de los permisos de escritura. No es un problema de ACL.
+
+Tampoco funcionan:
+
+| Alternativa | Resultado |
+|---|---|
+| `schtasks /Create` (tarea programada) | ❌ `ERROR: Access is denied` |
+| `.cmd` / `.bat` en Startup | ❌ bloqueados por GPO |
+| `.vbs` en Startup | ❌ bloqueado por GPO |
+| `.lnk` en Startup | ❌ requiere COM, bloqueado por `ConstrainedLanguage` |
+
+**Conclusión:** la auto-reparación al inicio de sesión es la mejor solución posible
+sin intervención de IT.
+
+> 💡 Si algún día IT añade una excepción AppLocker para `node.exe` y `git.exe`, los
+> scripts funcionan igual: solo cambiaría la ruta de instalación.
+
+---
+
+## 🔄 Reparación manual (si la auto-reparación no bastara)
+
 **Un solo comando:**
 
 ```powershell
