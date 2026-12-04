@@ -88,28 +88,84 @@ HerramientasLocales/
 
 ## 🎛️ Comandos disponibles
 
-### Windows Terminal tiene `wt` acaparado
+### ⚡ `wt` — validación rápida (lo que pediste)
 
-⚠️ **`wt` es también el ejecutable de Windows Terminal.** Si el perfil no está
-cargado, escribir `wt` abre una **ventana nueva**. Por eso el comando principal
-es **`wtenv`**.
+```powershell
+wt
+```
 
-| Comando | Qué hace |
+**Un comando. Un segundo. Nada se modifica.** Comprueba:
+
+```
+  Entorno portable
+  ----------------
+  Node   OK    v26.14.0
+  npm    OK    11.21.3
+  Git    OK    git version 2.56.1.windows.2
+  PATH   OK
+  TLS    OK    NODE_OPTIONS = --use-system-ca
+  Ayuda  OK    documento y lanzador en su sitio
+  Auto   OK    activa al iniciar sesion
+
+  TODO CORRECTO
+  node --version   ·  npm --version  ·  git --version
+```
+
+Si falta algo:
+
+```
+  Node   FALTA
+  Git    OK    git version 2.56.1.windows.2
+  ...
+  FALTA ALGO  ->  wt -Instalar
+```
+
+### Instalar solo cuando hace falta
+
+```powershell
+wt -Instalar
+```
+
+Eso sí instala y configura (PATH, variables, JSON, baliza, TLS).
+
+### Tabla completa
+
+| Comando | Qué hace | Tiempo |
+|---|---|---|
+| **`wt`** | **Valida** node/npm/Git/PATH/TLS/ayuda/auto | **~2 s** |
+| `wt -Instalar` | Instala y configura lo que falte | ~10 s |
+| `wt -Instalar -Forzar` | Reinstala aunque ya funcione | ~30 s |
+| `wt -Instalar -SinResumen` | Instalación silenciosa | ~10 s |
+| `wt -Instalar -NoGit` | Solo Node, no toca Git | ~8 s |
+| `wt-info` | Versión de Node | <1 s |
+| `wt-git-info` | Versión de Git y CA | <1 s |
+| `wt-diagnostico` | Diagnóstico detallado + colisiones | <1 s |
+| `wt-ayuda` | Imprime este README | <1 s |
+| `wt-doc` | Abre `NODE-EMPIEZA-AQUI.md` | — |
+
+### ⚠️ La colisión con Windows Terminal
+
+`wt` **es también el ejecutable de Windows Terminal**
+(`C:\Users\<usuario>\AppData\Local\Microsoft\WindowsApps\wt.exe`).
+
+| Situación | Qué pasa al escribir `wt` |
 |---|---|
-| **`wtenv`** | Todo: instala lo que falte, configura y verifica — **recomendado** |
-| `wt-setup` / `wt-node` | Igual que `wtenv` (alias sin colisión) |
-| `wt` | Igual, pero **solo** con el perfil cargado |
-| `wtenv -NoGit` | Solo Node, no toca Git |
-| `wtenv -Forzar` | Reinstala aunque ya funcione |
-| `wtenv -SoloVerificar` | No instala: solo comprueba y resume |
-| `wtenv -SinResumen` | Silencioso |
-| `wt-info` | Estado corto de Node |
-| `wt-git-info` | Estado corto de Git |
-| `wt-diagnostico` | Diagnóstico completo (explica colisiones) |
-| `wt-ayuda` | Imprime este README |
-| `wt-doc` | Abre `NODE-EMPIEZA-AQUI.md` |
+| Terminal **nueva** (perfil cargado) | ✅ Ejecuta la validación |
+| Terminal **vieja** (sin perfil) | ❌ Abre una ventana de Windows Terminal |
 
-### Terminal sin perfil (recién abierta, VS Code viejo...)
+**Por qué no se puede arreglar del todo:** `PATHEXT` no incluye `.PS1`, así que
+`wt` nunca resuelve a `wt.ps1`. Y `WindowsApps\wt.exe` (un `.EXE`) gana antes
+que cualquier script.
+
+**Solución:** abre una terminal nueva, o usa estos alias que no colisionan:
+
+```powershell
+wtenv             # siempre funciona
+wt-setup          # idem
+wt-node           # idem
+```
+
+O sin perfil, por ruta completa:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\wtenv.ps1"

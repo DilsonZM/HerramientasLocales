@@ -62,14 +62,20 @@ ${global:WtSetupPs1} = Join-Path ${global:WtScripts} "wt_setup.ps1"
 
 function global:wt {
     <#
-    .SYNOPSIS  Un solo comando: instala + configura + verifica + explica.
-    .EXAMPLE   wt
-    .EXAMPLE   wt -Forzar          reinstala aunque ya funcione
-    .EXAMPLE   wt -SoloVerificar   no instala, solo comprueba y muestra el resumen
-    .EXAMPLE   wt -SinResumen      no imprime el README al final
+    .SYNOPSIS  Valida el entorno portable. Con -Instalar, lo instala y configura.
+    .DESCRIPTION
+        Por defecto SOLO VALIDA (rapido, no modifica nada):
+            node, npm, Git, PATH, TLS, ayuda y auto-reparacion.
+
+        Con -Instalar hace el trabajo pesado: instala lo que falte y
+        reconfigura PATH, variables, JSON y baliza.
+    .EXAMPLE   wt                  valida (por defecto)
+    .EXAMPLE   wt -Instalar        instala y configura lo que falte
+    .EXAMPLE   wt -Instalar -Forzar   reinstala aunque ya funcione
+    .EXAMPLE   wt -SinResumen      instalacion silenciosa
     #>
     if (-not (Test-Path ${global:WtSetupPs1})) {
-        Write-Host "No se encontro wt_setup.ps1 en ${global:WtCarpeta}" -ForegroundColor Red
+        Write-Host "No se encontro wt_setup.ps1 en ${global:WtScripts}" -ForegroundColor Red
         return
     }
     & powershell -ExecutionPolicy Bypass -File ${global:WtSetupPs1} @args

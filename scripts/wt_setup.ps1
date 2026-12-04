@@ -27,13 +27,24 @@
 #      -NoGit         NO toca Git
 # ============================================================================
 
+# ============================================================================
+#  MODO RAPIDO (por defecto): solo VALIDA y muestra el estado
+#  MODO INSTALAR (-Instalar): instala + configura lo que falte
+# ============================================================================
+
 param(
+    [switch]$Instalar,
     [switch]$Forzar,
     [switch]$SoloVerificar,
     [switch]$SinResumen,
     [switch]$Git,
     [switch]$NoGit
 )
+
+# Por defecto: solo validar (rapido, no toca nada)
+# -SoloVerificar se mantiene por compatibilidad
+$modoValidar = -not $Instalar
+if ($SoloVerificar) { $modoValidar = $true }
 
 # Git va incluido salvo que se pida lo contrario
 $incluirGit = -not $NoGit
@@ -95,20 +106,116 @@ function Get-NodeOperativo {
     return $null
 }
 
-Titulo "WorkTrack - Node portable (un solo paso)"
+Titulo "WorkTrack - entorno portable"
 
 $nodeExe = Get-NodeOperativo
 
+# ---------------------------------------------------------------------------
+# MODO VALIDAR: no instala nada, solo informa
+# ---------------------------------------------------------------------------
+if ($modoValidar) {
+
+    # Node
+    if ($nodeExe) {
+        Ok ("Node  " + (& $nodeExe --version))
+        Dato $nodeExe
+    } else {
+        Fallo "Node  NO instalado"
+        Dato "Para instalarlo:  wt -Instalar"
+    }
+
+    # npm
+    if ($nodeExe) {
+        $homeNode = Split-Path $nodeExe -Parent
+        $npmCliV = Join-Path $homeNode "node_modules\npm\bin\npm-cli.js"
+        if (Test-Path $npmCliV) {
+            $vNpm = & $nodeExe $npmCliV --version 2>$null
+            Ok ("npm   " + $vNpm)
+        } else {
+            Fallo "npm   incompleto (falta npm-cli.js)"
+        }
+    }
+
+    # Git
+    $gitExeVal = $null
+    $candGit = @()
+    if ($env:GIT_EXE)     { $candGit += $env:GIT_EXE }
+    if ($env:WT_GIT_HOME) { $candGit += (Join-Path $env:WT_GIT_HOME "cmd\git.exe") }
+    if ($env:TEMP)        { $candGit += (Join-Path $env:TEMP "wt-git\MinGit\cmd\git.exe") }
+    foreach ($c in $candGit) {
+        if ([string]::IsNullOrWhiteSpace($c)) { continue }
+        if ((Test-Path $c) -and -not $gitExeVal) { $gitExeVal = $c }
+    }
+    if ($gitExeVal) {
+        $vGit = & $gitExeVal --version 2>$null
+        if ($vGit) { Ok ("Git   " + $vGit); Dato $gitExeVal }
+        else       { Fallo "Git   presente pero no ejecuta" }
+    } else {
+        Fallo "Git   NO instalado"
+        Dato "Para instalarlo:  wt -Instalar"
+    }
+
+    # PATH
+    $pReg = (Get-ItemProperty 'HKCU:\Environment' -Name Path -ErrorAction SilentlyContinue).Path
+    $faltan = @()
+    if ($nodeExe) {
+        $homeNodeP = Split-Path $nodeExe -Parent
+        if ($pReg -notlike "*$homeNodeP*") { $faltan += "node" }
+    }
+    if ($gitExeVal) {
+        $homeGitP = Split-Path (Split-Path $gitExeVal -Parent) -Parent
+        if ($pReg -notlike "*$homeGitP*") { $faltan += "git" }
+    }
+    if ($faltan.Count -eq 0) { Ok "PATH  correcto" }
+    else { Aviso ("PATH  faltan entradas: " + ($faltan -join ", ")) }
+
+    # TLS
+    $tls = (Get-ItemProperty 'HKCU:\Environment' -Name NODE_OPTIONS -ErrorAction SilentlyContinue).NODE_OPTIONS
+    if ($tls -like "*--use-system-ca*") { Ok "TLS   NODE_OPTIONS = --use-system-ca" }
+    else { Aviso "TLS   falta --use-system-ca (npm fallara con el proxy)" }
+
+    # Baliza
+    if ((Test-Path (Join-Path $env:USERPROFILE "NODE-EMPIEZA-AQUI.md")) -and
+        (Test-Path (Join-Path $env:USERPROFILE "wtenv.ps1"))) {
+        Ok "Ayuda documento y lanzador en su sitio"
+    } else {
+        Aviso "Ayuda faltan el documento o el lanzador"
+    }
+
+    # Auto-reparacion
+    $auto = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'WT-VerificarEntorno' -ErrorAction SilentlyContinue).'WT-VerificarEntorno'
+    if ($auto) { Ok "Auto  activa al iniciar sesion" }
+    else       { Aviso "Auto  NO activa (wt -Instalar la configura)" }
+
+    # Veredicto
+    Write-Host ""
+    $todoOk = $nodeExe -and $gitExeVal
+    if ($todoOk) {
+        Write-Host ("=" * 64) -ForegroundColor Green
+        Write-Host " TODO CORRECTO - puedes usar node y git" -ForegroundColor Green
+        Write-Host ("=" * 64) -ForegroundColor Green
+    } else {
+        Write-Host ("=" * 64) -ForegroundColor Yellow
+        Write-Host " FALTA ALGO - ejecuta:  wt -Instalar" -ForegroundColor Yellow
+        Write-Host ("=" * 64) -ForegroundColor Yellow
+    }
+    Write-Host ""
+    Write-Host "  Otros comandos:" -ForegroundColor White
+    Write-Host "    wt -Instalar      instala y configura lo que falte" -ForegroundColor DarkGray
+    Write-Host "    wt-info           estado corto de Node" -ForegroundColor DarkGray
+    Write-Host "    wt-git-info       estado corto de Git" -ForegroundColor DarkGray
+    Write-Host "    wt-ayuda          documentacion completa" -ForegroundColor DarkGray
+    Write-Host ""
+    return
+}
+
+# ---------------------------------------------------------------------------
+# MODO INSTALAR: instala y configura
+# ---------------------------------------------------------------------------
 if ($nodeExe -and -not $Forzar) {
     Ok ("Node ya funciona: " + (& $nodeExe --version))
     Dato $nodeExe
 } else {
-    if ($SoloVerificar) {
-        Fallo "Node NO funciona y se pidio solo verificar."
-        Dato "Quita -SoloVerificar para instalarlo."
-        return
-    }
-
     Paso 1 "Instalando Node portable en %TEMP%"
     $instalador = Join-Path $scripts "instalar_node_sin_admin.ps1"
     if (-not (Test-Path $instalador)) {
@@ -125,7 +232,7 @@ if ($nodeExe -and -not $Forzar) {
 }
 
 # ---------------------------------------------------------------------------
-# 2. Configurar las 5 capas
+# 2. Configurar las capas
 # ---------------------------------------------------------------------------
 if (-not $SoloVerificar) {
     Paso 2 "Configurando PATH, variables y baliza"
