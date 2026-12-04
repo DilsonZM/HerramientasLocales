@@ -127,8 +127,13 @@ if ($script:WtGitExe) {
 function global:git {
     <# Git portable.  Ej: git init   |   git status   |   git commit -m "x" #>
     if (-not $script:WtGitExe) {
-        Write-Host "Git no encontrado." -ForegroundColor Red
-        Write-Host "Instalalo con:  wt -Git" -ForegroundColor Yellow
+        Write-Host "Git portable no encontrado." -ForegroundColor Red
+        Write-Host ""
+        Write-Host "  Instalalo con UN comando:" -ForegroundColor Yellow
+        Write-Host "    wt" -ForegroundColor White
+        Write-Host ""
+        Write-Host "  O usa la ruta completa:" -ForegroundColor Yellow
+        Write-Host "    `$env:TEMP\wt-git\MinGit\cmd\git.exe --version" -ForegroundColor DarkGray
         return
     }
     & $script:WtGitExe @args

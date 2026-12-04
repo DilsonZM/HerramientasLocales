@@ -330,7 +330,56 @@ En **Variables de usuario de <usuario>**:
 
 ---
 
-## 10. Texto para pegarle a un agente
+## 10. `git` no se reconoce como comando
+
+Ya está instalado, pero **esta terminal se abrió antes**. Node y Git anaden su
+carpeta al PATH del registro, y eso solo lo ven los procesos **nuevos**.
+
+### Solucion inmediata (sin cerrar nada)
+
+```powershell
+cd C:\          # el hook del perfil recarga el PATH
+git --version
+```
+
+O carga el entorno a mano:
+
+```powershell
+. "__CARPETA__\wt_env.ps1"
+git --version
+```
+
+### Solucion definitiva
+
+Cierra y abre la terminal (o VS Code entero). Las nuevas sesiones ya lo tienen.
+
+### Si sigue fallando
+
+```powershell
+wt              # reinstala y reconfigura Node + Git
+```
+
+o usa la ruta completa, que siempre funciona:
+
+```powershell
+& "$env:TEMP\wt-git\MinGit\cmd\git.exe" --version
+```
+
+### Verificar que el perfil carga bien
+
+```powershell
+Get-Command git | Select-Object Name, CommandType
+```
+
+Debe decir `CommandType : Function`.
+
+> **Por que no es `.exe`:** el PATH tiene `cmd\`, pero al abrir PowerShell
+> suele ganar la **funcion** de `wt_env.ps1` (las funciones tienen prioridad
+> sobre los ejecutables en la misma sesion). Ambas rutas funcionan.
+
+---
+
+## 11. Texto para pegarle a un agente
 
 ```
 En este equipo Node esta bloqueado por GPO fuera de %TEMP%.
