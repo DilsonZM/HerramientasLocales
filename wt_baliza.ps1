@@ -51,7 +51,13 @@ La instalacion portable vive en:
 ## Como usarlo ahora
 
 ```powershell
-python -c "import sys;sys.path.insert(0,r'C:\Users\dzuleta2\Documents\Agentes\WorkTrack');from wt_node import run_node;print(run_node(['--version']).stdout)"
+python -m wt_node
+```
+
+o, si wt_node.py no esta en el directorio actual:
+
+```powershell
+python -c "import sys;sys.path.insert(0,r'__CARPETA__');from wt_node import run_node;print(run_node(['--version']).stdout)"
 ```
 
 ## Reglas
@@ -62,12 +68,12 @@ python -c "import sys;sys.path.insert(0,r'C:\Users\dzuleta2\Documents\Agentes\Wo
 - Si los temporales se limpiaron, reinstala:
 
 ```powershell
-cd "C:\Users\dzuleta2\Documents\Agentes\WorkTrack"
+cd "__CARPETA__"
 powershell -ExecutionPolicy Bypass -File .\instalar_node_sin_admin.ps1
 powershell -ExecutionPolicy Bypass -File .\configurar_node_global.ps1
 ```
 
-Documentacion completa: `C:\Users\dzuleta2\Documents\Agentes\WorkTrack\README.md`
+Documentacion completa: `__CARPETA__\README.md`
 '@
 
 if (Test-Path $origenMd) {
@@ -77,6 +83,11 @@ if (Test-Path $origenMd) {
     $contenido = $mdEmergencia
     $fuente = "(contenido de emergencia embebido)"
 }
+
+# Sustituir el marcador por la carpeta real de ESTE equipo.
+# Asi el .md del repo puede versionarse sin rutas ni nombres de usuario.
+$contenido = $contenido -replace '__CARPETA__', $aqui
+$contenido = $contenido -replace '<usuario>', $env:USERNAME
 
 # ---------------------------------------------------------------------------
 # Localizar Node (opcional: la baliza funciona sin Node)
@@ -114,13 +125,15 @@ $npxCli = if ($nodeHome) { Join-Path $nodeHome "node_modules\npm\bin\npx-cli.js"
 # ---------------------------------------------------------------------------
 # Destinos del documento
 # ---------------------------------------------------------------------------
+# IMPORTANTE: el .md dentro de la carpeta del proyecto es la PLANTILLA
+# (versionada en git, con marcadores __CARPETA__ y <usuario>). NO se sobrescribe:
+# si se hiciera, el repo acabaria con rutas absolutas y nombres de usuario.
 $perfil = $env:USERPROFILE
 $destinos = @()
 
 if ($perfil) {
     $destinos += (Join-Path $perfil "NODE-EMPIEZA-AQUI.md")
 }
-$destinos += (Join-Path $aqui "NODE-EMPIEZA-AQUI.md")
 if ($nodeHome) {
     $destinos += (Join-Path (Split-Path $nodeHome -Parent) "NODE-EMPIEZA-AQUI.md")
 }

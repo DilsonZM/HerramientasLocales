@@ -23,7 +23,9 @@
 
 param(
     [switch]$Forzar,
-    [switch]$Quiet
+    [switch]$Quiet,
+    [string]$GitUserName  = "",
+    [string]$GitUserEmail = ""
 )
 
 $ErrorActionPreference = "Continue"
@@ -225,20 +227,34 @@ Say "[5] Configuracion inicial de Git"
 "$gitExe`n$($ver)" | Set-Content -Path $marker -Encoding UTF8
 
 # Configuracion basica (solo si no existe)
+# Los datos de identidad se autodetectan: no se fijan valores de una persona.
 $cfg = @{
-    "user.name"         = "dzuleta2"
-    "user.email"        = "dzuleta2@hambings.com.co"
     "init.defaultBranch" = "main"
-    "core.autocrlf"     = "false"
-    "core.longpaths"    = "true"
-    "credential.helper" = "manager"      # si falla, no es critico
-}
+    "core.autocrlf"      = "false"        # respetar saltos de linea tal cual
+    "core.longpaths"     = "true"         # rutas > 260 caracteres
+} -as [ordered]
+
+# user.name / user.email: solo si el usuario ya los tiene configurados en otro
+# lado, o si se pasan por parametro. Nunca se inventan.
+if ($GitUserName)  { $cfg["user.name"]  = $GitUserName }
+if ($GitUserEmail) { $cfg["user.email"] = $GitUserEmail }
+
 foreach ($k in $cfg.Keys) {
     $actual = & $gitExe config --global $k 2>$null
     if (-not $actual) {
         & $gitExe config --global $k $cfg[$k] 2>$null | Out-Null
         Say ("    {0} = {1}" -f $k, $cfg[$k]) DarkGray
     }
+}
+
+# Avisar si falta identidad (Git la necesita para commitear)
+$nombreGit  = & $gitExe config --global user.name  2>$null
+$emailGit   = & $gitExe config --global user.email 2>$null
+if (-not $nombreGit -or -not $emailGit) {
+    Say ""
+    Say "    [!] Git no tiene identidad configurada. Antes de tu primer commit:" DarkYellow
+    Say '        git config --global user.name  "Tu Nombre"' DarkGray
+    Say '        git config --global user.email "tu@correo.com"' DarkGray
 }
 
 # ---------------------------------------------------------------------------

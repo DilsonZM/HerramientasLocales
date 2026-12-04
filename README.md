@@ -91,8 +91,8 @@ Esta capa deja **un documento en rutas fijas y predecibles** que cualquiera
 
 | Ruta | Contenido |
 |---|---|
-| `C:\Users\dzuleta2\NODE-EMPIEZA-AQUI.md` | 📄 **Documento de ayuda (el principal)** |
-| `C:\Users\dzuleta2\LEEME-NODE.txt` | Pista en texto plano |
+| `%USERPROFILE%\NODE-EMPIEZA-AQUI.md` | 📄 **Documento de ayuda (el principal)** |
+| `%USERPROFILE%\LEEME-NODE.txt` | Pista en texto plano |
 | `<proyecto>\NODE-EMPIEZA-AQUI.md` | Copia en el proyecto |
 | `%TEMP%\wt-node26\NODE-EMPIEZA-AQUI.md` | Copia junto a `node.exe` |
 | `<proyecto>\.node-beacon.json` | 🤖 Versión máquina-legible |
@@ -106,7 +106,7 @@ Un agente que lea `%USERPROFILE%\.node-beacon.json` obtiene **todo** en un JSON:
   "node_disponible": true,
   "node_exe": "C:\\...\\node.exe",
   "npm_cli":  "C:\\...\\npm-cli.js",
-  "documento_principal": "C:\\Users\\dzuleta2\\NODE-EMPIEZA-AQUI.md",
+  "documento_principal": "%USERPROFILE%\\NODE-EMPIEZA-AQUI.md",
   "reinstalar": [ "...instalar_node_sin_admin.ps1", "...configurar_node_global.ps1" ]
 }
 ```
@@ -180,7 +180,7 @@ La política de grupo (GPO) del equipo:
 > ```
 > Sin perfil cargado:
 > ```powershell
-> powershell -ExecutionPolicy Bypass -File "C:\Users\dzuleta2\Documents\Agentes\WorkTrack\wt_setup.ps1"
+> powershell -ExecutionPolicy Bypass -File "__CARPETA__\wt_setup.ps1"
 > ```
 
 ### 🔐 Certificados: el proxy Netskope
@@ -248,7 +248,7 @@ npx --version      # 11.21.3
 wt-info            # resumen del entorno
 ```
 
-Si no carga: `. "C:\Users\dzuleta2\Documents\Agentes\WorkTrack\wt_env.ps1"`
+Si no carga: `. "__CARPETA__\wt_env.ps1"`
 
 ### 🖐 Plan B — Reparar a mano por la GUI (sin admin)
 
@@ -299,7 +299,7 @@ powershell -ExecutionPolicy Bypass -File .\instalar_git_sin_admin.ps1
 
 ```powershell
 git --version
-cd C:\Users\dzuleta2\Documents\Agentes\MiProyecto
+cd C:\Users\<usuario>\Documents\Agentes\MiProyecto
 git init
 git add -A
 git commit -m "primer commit"
@@ -343,7 +343,7 @@ Verificado: `git ls-remote https://github.com/git/git.git` → OK.
 ## 6. Pruebas de Playwright
 
 ```powershell
-cd "C:\Users\dzuleta2\Documents\Agentes\WorkTrack"
+cd "__CARPETA__"
 
 python -m pytest pruebas_worktrack.py -v
 python -m pytest pruebas_worktrack.py -v --html=reporte_pruebas.html --self-contained-html

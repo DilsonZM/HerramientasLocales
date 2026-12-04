@@ -229,7 +229,7 @@ if (-not (Test-Path $zip)) {
 Copia el contenido de §11.1 y §11.2 en los `.ps1` correspondientes.
 
 > **Atención a las rutas internas:** si la carpeta de trabajo NO es
-> `C:\Users\dzuleta2\Documents\Agentes\WorkTrack`, hay que ajustar:
+> `C:\Users\<usuario>\Documents\Agentes\WorkTrack`, hay que ajustar:
 > - En `wt_env.ps1`: nada (usa `$PSScriptRoot`).
 > - En `configurar_node_global.ps1`: nada (usa `$PSScriptRoot` y `$env:TEMP`).
 > - En el **perfil de PowerShell**: la ruta del §6.

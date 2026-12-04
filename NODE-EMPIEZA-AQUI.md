@@ -48,7 +48,7 @@ npm install express    # ~1.3 segundos
 **Opcion 1** — exportar la CA corporativa a un PEM (alternativa equivalente):
 
 ```powershell
-cd "C:\Users\dzuleta2\Documents\Agentes\WorkTrack"
+cd "C:\Users\<usuario>\Documents\Agentes\WorkTrack"
 python -m wt_cert
 $env:NODE_EXTRA_CA_CERTS = "$env:TEMP\wt-node26\corp-ca.pem"
 ```
@@ -69,7 +69,7 @@ $env:NODE_TLS_REJECT_UNAUTHORIZED = "0"   # INSEGURO: no verifica NADA
 ```
 Node portable:
   %TEMP%\wt-node26\node-v26.14.0-win-x64\node.exe
-  C:\Users\dzuleta2\AppData\Local\Temp\wt-node26\node-v26.14.0-win-x64\node.exe
+  C:\Users\<usuario>\AppData\Local\Temp\wt-node26\node-v26.14.0-win-x64\node.exe
 
 npm (no existe npm.cmd, se invoca como .js):
   <NODE_HOME>\node_modules\npm\bin\npm-cli.js
@@ -89,7 +89,7 @@ npx:
 
 ```python
 import sys
-sys.path.insert(0, r"C:\Users\dzuleta2\Documents\Agentes\WorkTrack")
+sys.path.insert(0, r"C:\Users\<usuario>\Documents\Agentes\WorkTrack")
 
 from wt_node import run_node, run_npm, run_npx, NODE
 
@@ -102,7 +102,7 @@ run_npx(["playwright", "--version"])
 Una sola linea:
 
 ```powershell
-python -c "import sys;sys.path.insert(0,r'C:\Users\dzuleta2\Documents\Agentes\WorkTrack');from wt_node import run_node;print(run_node(['--version']).stdout)"
+python -c "import sys;sys.path.insert(0,r'C:\Users\<usuario>\Documents\Agentes\WorkTrack');from wt_node import run_node;print(run_node(['--version']).stdout)"
 ```
 
 ### PowerShell (terminal nueva)
@@ -140,7 +140,7 @@ Si no funciona, el proceso se abrio ANTES de configurar el PATH: reinicialo.
 | PowerShell | Modo `ConstrainedLanguage`. No uses `[Environment]::SetEnvironmentVariable` ni `[math]::Round` |
 | `setx` | Es la forma valida de escribir variables de entorno |
 | `exit` en scripts dot-sourced | Mata la consola. Usa `return` |
-| Python | 3.15.2 (`C:\Users\dzuleta2\AppData\Local\Programs\Python\Python315\python.exe`) |
+| Python | 3.15.2 (`C:\Users\<usuario>\AppData\Local\Programs\Python\Python315\python.exe`) |
 | Navegador Playwright | Edge del sistema, no Chromium (`wt_browser.py` ya lo hace) |
 
 ---
@@ -148,7 +148,7 @@ Si no funciona, el proceso se abrio ANTES de configurar el PATH: reinicialo.
 ## 5. Si Node ya no existe (temporales limpiados)
 
 ```powershell
-cd "C:\Users\dzuleta2\Documents\Agentes\WorkTrack"
+cd "C:\Users\<usuario>\Documents\Agentes\WorkTrack"
 
 powershell -ExecutionPolicy Bypass -File .\instalar_node_sin_admin.ps1
 powershell -ExecutionPolicy Bypass -File .\configurar_node_global.ps1
@@ -164,7 +164,7 @@ Si el instalador no tiene internet, hay un ZIP offline en la carpeta del proyect
 ## 6. Verificar que todo esta bien
 
 ```powershell
-cd "C:\Users\dzuleta2\Documents\Agentes\WorkTrack"
+cd "C:\Users\<usuario>\Documents\Agentes\WorkTrack"
 python -m wt_node
 ```
 
@@ -203,7 +203,7 @@ variables + JSON + baliza → verifica las 5 capas → **imprime este resumen en
 Si el perfil de PowerShell no esta cargado:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "C:\Users\dzuleta2\Documents\Agentes\WorkTrack\wt_setup.ps1"
+powershell -ExecutionPolicy Bypass -File "C:\Users\<usuario>\Documents\Agentes\WorkTrack\wt_setup.ps1"
 ```
 
 ---
@@ -220,7 +220,7 @@ Git tambien esta bloqueado fuera de `%TEMP%`, asi que vive al lado de Node:
 
 ```powershell
 git --version
-cd C:\Users\dzuleta2\Documents\Agentes\MiProyecto
+cd C:\Users\<usuario>\Documents\Agentes\MiProyecto
 git init
 git add -A
 git commit -m "primer commit"
@@ -260,7 +260,7 @@ VS Code puede no detectar Git aunque funcione en la terminal. **Ya resuelto**
 añadiendo a `%APPDATA%\Code\User\settings.json`:
 
 ```json
-"git.path": "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-git\\MinGit\\cmd\\git.exe",
+"git.path": "%TEMP%\\wt-git\\MinGit\\cmd\\git.exe",
 "git.enabled": true,
 ```
 
@@ -282,11 +282,11 @@ rundll32 sysdm.cpl,EditEnvironmentVariables
 
 (o Inicio → *Editar las variables de entorno del sistema*)
 
-En **Variables de usuario de dzuleta2**:
+En **Variables de usuario de <usuario>**:
 
 1. Selecciona `Path` → **Editar...** → **Nuevo** → pega:
    ```
-   C:\Users\dzuleta2\AppData\Local\Temp\wt-node26\node-v26.14.0-win-x64
+   C:\Users\<usuario>\AppData\Local\Temp\wt-node26\node-v26.14.0-win-x64
    ```
 2. **Nuevo...** seis veces, con estos pares Nombre / Valor:
 
@@ -336,14 +336,14 @@ En **Variables de usuario de dzuleta2**:
 En este equipo Node esta bloqueado por GPO fuera de %TEMP%.
 
 Antes de escribir codigo Node, lee:
-  C:\Users\dzuleta2\NODE-EMPIEZA-AQUI.md
+  C:\Users\<usuario>\NODE-EMPIEZA-AQUI.md
 
 Arreglo en un comando (si algo falta):
   wt
 
 Reglas obligatorias:
 - No uses npm.cmd ni npx.cmd (estan bloqueados).
-- Para ejecutar Node usa: python -c "import sys;sys.path.insert(0,r'C:\Users\dzuleta2\Documents\Agentes\WorkTrack');from wt_node import run_node;print(run_node(['--version']).stdout)"
+- Para ejecutar Node usa: python -c "import sys;sys.path.insert(0,r'C:\Users\<usuario>\Documents\Agentes\WorkTrack');from wt_node import run_node;print(run_node(['--version']).stdout)"
 - Si necesitas npm: run_npm(["install","paquete"]) desde wt_node.
 - Instala paquetes dentro de la carpeta del proyecto, nunca global.
 ```

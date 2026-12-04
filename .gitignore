@@ -33,6 +33,12 @@ npm-debug.log*
 yarn-error.log*
 .npm/
 
+# --- Archivos GENERADOS (contienen rutas absolutas de esta maquina) ---------
+# Los regeneran wt_baliza.ps1 y configurar_node_global.ps1 en cada equipo.
+# Versionarlos filtraria nombres de usuario y rutas locales al repo.
+node-env.json
+.node-beacon.json
+
 # --- Entornos y secretos ----------------------------------------------------
 .env
 .env.*
