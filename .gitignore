@@ -6,6 +6,8 @@
 # ============================================================================
 
 # --- Binarios descargables (se bajan con los scripts, no se versionan) ------
+# Los ZIPs de Node y MinGit van como assets de GitHub Releases, NO en el repo.
+# Ver MANUAL-INSTALACION-NODE-OTRO-EQUIPO.md seccion 3.
 *.zip
 *.7z
 *.exe
