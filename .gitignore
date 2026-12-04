@@ -1,0 +1,64 @@
+# ============================================================================
+#  .gitignore — WorkTrack
+# ----------------------------------------------------------------------------
+#  Objetivo: el repositorio SOLO guarda codigo y documentacion.
+#  NUNCA guardar binarios descargables ni cache.
+# ============================================================================
+
+# --- Binarios descargables (se bajan con los scripts, no se versionan) ------
+*.zip
+*.7z
+*.exe
+*.msi
+*.dll
+
+# --- Cache de Python --------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# --- Cache de Node ----------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.npm/
+
+# --- Entornos y secretos ----------------------------------------------------
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.cer
+corp-ca.pem
+
+# --- Salidas de pruebas y reportes generados --------------------------------
+reporte_pruebas.html
+res.txt
+resultados.txt
+*.log
+
+# --- Archivos temporales de Git / SO ---------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+
+# --- Configuracion de VS Code (personal) ------------------------------------
+.vscode/settings.json
+*.code-workspace.data
+
+# --- Excepciones: SI queremos versionar estos ------------------------------
+!.gitignore
+!README.md
+!MANUAL-INSTALACION-NODE-OTRO-EQUIPO.md
+!NODE-EMPIEZA-AQUI.md

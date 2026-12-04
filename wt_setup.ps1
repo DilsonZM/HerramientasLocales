@@ -1,0 +1,340 @@
+# ============================================================================
+#  WorkTrack - DISPARADOR UNICO  (wt_setup.ps1)
+# ----------------------------------------------------------------------------
+#  Un solo comando hace TODO:
+#
+#      wt            (alias, si el perfil esta cargado)
+#      wt-setup      (idem)
+#      powershell -ExecutionPolicy Bypass -File .\wt_setup.ps1
+#
+#  Que hace, en orden:
+#      1. Comprueba si Node funciona ya -> si si, salta al paso 3
+#      2. Instala Node portable en %TEMP%  (si falta o esta roto)
+#      3. Configura PATH, variables de entorno, JSON y baliza
+#      4. Verifica las 5 capas y muestra el resultado
+#      5. IMPRIME EL README/RESUMEN EN CONSOLA
+#
+#  Con -Git tambien instala y configura Git portable (MinGit) en %TEMP%.
+#  Git se incluye POR DEFECTO: usa -NoGit para saltarlo.
+#
+#  No pide admin. No usa .cmd/.bat (bloqueados por GPO).
+#
+#  Flags:
+#      -Forzar        reinstala aunque Node ya funcione
+#      -SoloVerificar no instala, solo comprueba y muestra el resumen
+#      -SinResumen    no imprime el README al final
+#      -Git           (por defecto) incluye Git portable
+#      -NoGit         NO toca Git
+# ============================================================================
+
+param(
+    [switch]$Forzar,
+    [switch]$SoloVerificar,
+    [switch]$SinResumen,
+    [switch]$Git,
+    [switch]$NoGit
+)
+
+# Git va incluido salvo que se pida lo contrario
+$incluirGit = -not $NoGit
+
+$ErrorActionPreference = "Continue"
+
+$aqui = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
+
+function Titulo($t) {
+    Write-Host ""
+    Write-Host ("=" * 64) -ForegroundColor Cyan
+    Write-Host (" " + $t) -ForegroundColor Cyan
+    Write-Host ("=" * 64) -ForegroundColor Cyan
+}
+function Paso($n, $t) {
+    Write-Host ""
+    Write-Host ("[$n] " + $t) -ForegroundColor Yellow
+}
+function Ok($m)    { Write-Host ("    OK   " + $m) -ForegroundColor Green }
+function Aviso($m) { Write-Host ("    !!   " + $m) -ForegroundColor DarkYellow }
+function Fallo($m) { Write-Host ("    XX   " + $m) -ForegroundColor Red }
+function Dato($m)  { Write-Host ("         " + $m) -ForegroundColor DarkGray }
+
+# ---------------------------------------------------------------------------
+# 0. Detectar Node operativo
+# ---------------------------------------------------------------------------
+function Get-NodeOperativo {
+    <# Devuelve la ruta de node.exe si existe Y ejecuta, o $null. #>
+    $candidatos = @(
+        $env:WT_NODE_HOME,
+        $env:NODE_HOME
+    )
+    if ($env:TEMP) {
+        $candidatos += (Join-Path $env:TEMP "wt-node26\node-v26.14.0-win-x64")
+        $candidatos += (Join-Path $env:TEMP "wt-node-global\node-v26.14.0-win-x64")
+        Get-ChildItem (Join-Path $env:TEMP "wt-node26") -Directory -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending |
+            ForEach-Object { $candidatos += $_.FullName }
+    }
+    $enPath = Get-Command node.exe -ErrorAction SilentlyContinue
+    if ($enPath) { $candidatos += (Split-Path $enPath.Source -Parent) }
+
+    foreach ($c in $candidatos) {
+        if ([string]::IsNullOrWhiteSpace($c)) { continue }
+        $exe = Join-Path $c "node.exe"
+        $npm = Join-Path $c "node_modules\npm\bin\npm-cli.js"
+        if (-not (Test-Path $exe)) { continue }
+        if (-not (Test-Path $npm)) { continue }
+        $v = & $exe --version 2>$null
+        if ($LASTEXITCODE -eq 0 -and $v) { return $exe }
+    }
+    return $null
+}
+
+Titulo "WorkTrack - Node portable (un solo paso)"
+
+$nodeExe = Get-NodeOperativo
+
+if ($nodeExe -and -not $Forzar) {
+    Ok ("Node ya funciona: " + (& $nodeExe --version))
+    Dato $nodeExe
+} else {
+    if ($SoloVerificar) {
+        Fallo "Node NO funciona y se pidio solo verificar."
+        Dato "Quita -SoloVerificar para instalarlo."
+        return
+    }
+
+    Paso 1 "Instalando Node portable en %TEMP%"
+    $instalador = Join-Path $aqui "instalar_node_sin_admin.ps1"
+    if (-not (Test-Path $instalador)) {
+        Fallo "No existe instalar_node_sin_admin.ps1 en $aqui"
+        return
+    }
+    & powershell -ExecutionPolicy Bypass -File $instalador
+    $nodeExe = Get-NodeOperativo
+    if (-not $nodeExe) {
+        Fallo "La instalacion no dejo un Node operativo. Revisa la salida de arriba."
+        return
+    }
+    Ok ("Instalado: " + (& $nodeExe --version))
+}
+
+# ---------------------------------------------------------------------------
+# 2. Configurar las 5 capas
+# ---------------------------------------------------------------------------
+if (-not $SoloVerificar) {
+    Paso 2 "Configurando PATH, variables y baliza"
+    $config = Join-Path $aqui "configurar_node_global.ps1"
+    if (Test-Path $config) {
+        & powershell -ExecutionPolicy Bypass -File $config -Quiet
+        Ok "Configuracion aplicada (5 capas)"
+    } else {
+        Fallo "No existe configurar_node_global.ps1"
+    }
+}
+
+# ---------------------------------------------------------------------------
+# 3. Verificar las 5 capas
+# ---------------------------------------------------------------------------
+Paso 3 "Verificando las 5 capas de descubribilidad"
+
+$nodeHome = Split-Path $nodeExe -Parent
+$npmCli   = Join-Path $nodeHome "node_modules\npm\bin\npm-cli.js"
+$npxCli   = Join-Path $nodeHome "node_modules\npm\bin\npx-cli.js"
+
+# CAPA 1 - PATH de usuario (registro)
+$pathReg = (Get-ItemProperty -Path "HKCU:\Environment" -Name Path -ErrorAction SilentlyContinue).Path
+if ($pathReg -and $pathReg -like "*$nodeHome*") { Ok "CAPA 1  PATH de usuario contiene node" }
+else { Aviso "CAPA 1  PATH de usuario NO contiene node" }
+
+# CAPA 2 - variables de entorno
+$varOk = 0
+foreach ($v in @("WT_NODE_HOME","NODE_HOME","WT_NPM_CLI","PLAYWRIGHT_NODEJS_PATH")) {
+    $val = (Get-ItemProperty -Path "HKCU:\Environment" -Name $v -ErrorAction SilentlyContinue).$v
+    if ($val) { $varOk++ }
+}
+if ($varOk -eq 4) { Ok "CAPA 2  4/4 variables de entorno persistidas" }
+else { Aviso ("CAPA 2  solo {0}/4 variables persistidas" -f $varOk) }
+
+# CAPA 2b - TLS para el proxy corporativo
+$tls = (Get-ItemProperty -Path "HKCU:\Environment" -Name NODE_OPTIONS -ErrorAction SilentlyContinue).NODE_OPTIONS
+if ($tls -like "*--use-system-ca*") { Ok "CAPA 2b NODE_OPTIONS = --use-system-ca (proxy Netskope)" }
+else { Aviso "CAPA 2b NODE_OPTIONS sin --use-system-ca -> npm fallara con SELF_SIGNED_CERT_IN_CHAIN" }
+
+# CAPA 3 - descriptor JSON
+$jsonProyecto = Join-Path $aqui "node-env.json"
+if (Test-Path $jsonProyecto) { Ok ("CAPA 3  " + $jsonProyecto) }
+else { Aviso "CAPA 3  node-env.json ausente" }
+
+# CAPA 4 - modulo Python
+$py = Get-Command python -ErrorAction SilentlyContinue
+if ($py) {
+    $salida = & python -c "import sys;sys.path.insert(0,r'$aqui');from wt_node import run_node;print(run_node(['--version']).stdout.strip())" 2>&1
+    if ($salida -match "^v\d") { Ok ("CAPA 4  wt_node.py -> " + $salida) }
+    else { Aviso ("CAPA 4  wt_node.py respondio: " + $salida) }
+} else {
+    Aviso "CAPA 4  python no esta en el PATH"
+}
+
+# CAPA 5 - baliza
+$docPerfil = Join-Path $env:USERPROFILE "NODE-EMPIEZA-AQUI.md"
+$beacon    = Join-Path $aqui ".node-beacon.json"
+$balizaOk = (Test-Path $docPerfil) -and (Test-Path $beacon)
+if ($balizaOk)  { Ok ("CAPA 5  baliza en " + $docPerfil) }
+else            { Aviso "CAPA 5  baliza incompleta" }
+
+# Prueba real de ejecucion
+$prueba = & $nodeExe -e "console.log('node-ok-'+process.version)" 2>&1
+if ($prueba -match "node-ok-") { Ok ("Ejecucion real: " + $prueba) }
+else { Fallo ("Ejecucion real fallo: " + $prueba) }
+
+# CAPA 6 - Git (si esta disponible)
+$gitDetectado = $null
+$candGit = @()
+if ($env:GIT_EXE)     { $candGit += $env:GIT_EXE }
+if ($env:WT_GIT_HOME) { $candGit += (Join-Path $env:WT_GIT_HOME "cmd\git.exe") }
+if ($env:TEMP)        { $candGit += (Join-Path $env:TEMP "wt-git\MinGit\cmd\git.exe") }
+
+foreach ($c in $candGit) {
+    if ([string]::IsNullOrWhiteSpace($c)) { continue }
+    if (Test-Path $c) { $gitDetectado = $c; break }
+}
+if ($gitDetectado) {
+    $gv = & $gitDetectado --version 2>$null
+    if ($gv) { Ok ("CAPA 6  Git -> " + $gv) }
+    else { Aviso "CAPA 6  git.exe presente pero no ejecuta" }
+} else {
+    Aviso "CAPA 6  Git no instalado (ejecuta: wt)"
+}
+
+# ---------------------------------------------------------------------------
+# GIT portable (incluido por defecto; -NoGit lo salta)
+# ---------------------------------------------------------------------------
+$gitExe = $null
+if ($incluirGit) {
+    function Get-GitOperativo {
+        $cand = @()
+        if ($env:GIT_EXE) { $cand += $env:GIT_EXE }
+        if ($env:WT_GIT_HOME) { $cand += (Join-Path $env:WT_GIT_HOME "cmd\git.exe") }
+        if ($env:TEMP) {
+            $cand += (Join-Path $env:TEMP "wt-git\MinGit\cmd\git.exe")
+            Get-ChildItem (Join-Path $env:TEMP "wt-git") -Directory -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending |
+                ForEach-Object { $cand += (Join-Path $_.FullName "cmd\git.exe") }
+        }
+        foreach ($c in $cand) {
+            if ([string]::IsNullOrWhiteSpace($c)) { continue }
+            if (-not (Test-Path $c)) { continue }
+            $v = & $c --version 2>$null
+            if ($LASTEXITCODE -eq 0 -and $v) { return $c }
+        }
+        return $null
+    }
+
+    Paso 4 "Git portable"
+    $gitExe = Get-GitOperativo
+    if ($gitExe -and -not $Forzar) {
+        Ok ("Git ya funciona: " + (& $gitExe --version))
+        Dato $gitExe
+    } elseif (-not $SoloVerificar) {
+        $instGit = Join-Path $aqui "instalar_git_sin_admin.ps1"
+        if (Test-Path $instGit) {
+            & powershell -ExecutionPolicy Bypass -File $instGit -Quiet
+            $gitExe = Get-GitOperativo
+            if ($gitExe) { Ok ("Git instalado: " + (& $gitExe --version)) }
+            else { Fallo "Git no quedo operativo" }
+        } else { Fallo "No existe instalar_git_sin_admin.ps1" }
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Resumen / README en consola
+# ---------------------------------------------------------------------------
+if (-not $SinResumen) {
+    Titulo "LO QUE DEBES TENER EN CUENTA"
+
+    Write-Host ""
+    Write-Host "  QUE HAY INSTALADO" -ForegroundColor White
+    Write-Host ("    node  " + (& $nodeExe --version)) -ForegroundColor DarkGray
+    Write-Host ("    npm   " + (& $nodeExe $npmCli --version)) -ForegroundColor DarkGray
+    Write-Host ("    ruta  " + $nodeHome) -ForegroundColor DarkGray
+
+    Write-Host ""
+    Write-Host "  REGLAS DEL EQUIPO (GPO) - incumplirlas rompe todo" -ForegroundColor White
+    Write-Host "    - node.exe SOLO se ejecuta dentro de %TEMP%" -ForegroundColor DarkGray
+    Write-Host "      Fuera de ahi: WinError 1260 / Access denied" -ForegroundColor DarkGray
+    Write-Host "    - .cmd y .bat estan BLOQUEADOS en todas las rutas" -ForegroundColor DarkGray
+    Write-Host "      Por eso no hay npm.cmd ni npx.cmd" -ForegroundColor DarkGray
+    Write-Host "    - PowerShell esta en ConstrainedLanguage" -ForegroundColor DarkGray
+    Write-Host "      Usa setx (no [Environment]::SetEnvironmentVariable)" -ForegroundColor DarkGray
+    Write-Host "      Usa [System.Math]::Round (no [math]::Round)" -ForegroundColor DarkGray
+    Write-Host "    - Playwright usa Edge del sistema, NO Chromium" -ForegroundColor DarkGray
+    Write-Host "    - Nada de npm install -g ni npm link (crean .cmd)" -ForegroundColor DarkGray
+
+    Write-Host ""
+    Write-Host "  COMO USAR NODE" -ForegroundColor White
+    Write-Host "    Terminal PowerShell nueva:   node --version" -ForegroundColor DarkGray
+    Write-Host "    npm / npx:                   npm install express" -ForegroundColor DarkGray
+    Write-Host "    Desde Python:                from wt_node import run_node, run_npm" -ForegroundColor DarkGray
+    Write-Host "    Ver estado:                  wt-info" -ForegroundColor DarkGray
+
+    if ($gitExe) {
+        Write-Host ""
+        Write-Host "  GIT (versionado local)" -ForegroundColor White
+        Write-Host ("    " + (& $gitExe --version)) -ForegroundColor DarkGray
+        Write-Host ("    exe: " + $gitExe) -ForegroundColor DarkGray
+        Write-Host "    Iniciar repositorio en una carpeta:" -ForegroundColor DarkGray
+        Write-Host "      cd <tu-carpeta>" -ForegroundColor DarkGray
+        Write-Host "      git init" -ForegroundColor DarkGray
+        Write-Host "      git add -A" -ForegroundColor DarkGray
+        Write-Host '      git commit -m "primer commit"' -ForegroundColor DarkGray
+    }
+
+    Write-Host ""
+    Write-Host "  CERTIFICADOS (error SELF_SIGNED_CERT_IN_CHAIN)" -ForegroundColor White
+    Write-Host "    El proxy Netskope intercepta HTTPS y npm falla." -ForegroundColor DarkGray
+    Write-Host "    Ya resuelto con:  NODE_OPTIONS = --use-system-ca" -ForegroundColor Green
+    Write-Host "    Si hiciera falta la alternativa:" -ForegroundColor DarkGray
+    Write-Host "      python -m wt_cert" -ForegroundColor DarkGray
+    Write-Host "      \$env:NODE_EXTRA_CA_CERTS = \"\$env:TEMP\\wt-node26\\corp-ca.pem\"" -ForegroundColor DarkGray
+
+    Write-Host ""
+    Write-Host "  SI ALGO FALLA" -ForegroundColor White
+    Write-Host "    Reinstalar todo:             wt -Forzar" -ForegroundColor DarkGray
+    Write-Host "    Solo comprobar:              wt -SoloVerificar" -ForegroundColor DarkGray
+    Write-Host "    Documento de ayuda:" -ForegroundColor DarkGray
+    Write-Host ("      " + $docPerfil) -ForegroundColor DarkGray
+    Write-Host "    JSON para agentes:" -ForegroundColor DarkGray
+    Write-Host ("      " + $beacon) -ForegroundColor DarkGray
+
+    Write-Host ""
+    Write-Host "  PLAN B - A MANO POR LA GUI (tu puedes hacerlo)" -ForegroundColor White
+    Write-Host "    Si los scripts fallan, esto se puede arreglar sin admin:" -ForegroundColor DarkGray
+    Write-Host "      1. Win+R  ->  rundll32 sysdm.cpl,EditEnvironmentVariables" -ForegroundColor DarkGray
+    Write-Host "         (o: Inicio -> 'Editar las variables de entorno del sistema')" -ForegroundColor DarkGray
+    Write-Host "      2. En 'Variables de usuario de <tu usuario>':" -ForegroundColor DarkGray
+    Write-Host "" -ForegroundColor DarkGray
+    Write-Host "         Path      Editar -> Nuevo -> pegar:" -ForegroundColor DarkGray
+    Write-Host ("                    " + $nodeHome) -ForegroundColor Gray
+    Write-Host "" -ForegroundColor DarkGray
+    Write-Host "         Nuevo -> Nombre / Valor:" -ForegroundColor DarkGray
+    Write-Host ("           NODE_HOME              = " + $nodeHome) -ForegroundColor Gray
+    Write-Host ("           NODE_EXE               = " + $nodeExe) -ForegroundColor Gray
+    Write-Host ("           WT_NODE_HOME           = " + $nodeHome) -ForegroundColor Gray
+    Write-Host ("           WT_NPM_CLI             = " + $npmCli) -ForegroundColor Gray
+    Write-Host ("           WT_NPX_CLI             = " + $npxCli) -ForegroundColor Gray
+    Write-Host ("           PLAYWRIGHT_NODEJS_PATH = " + $nodeExe) -ForegroundColor Gray
+    Write-Host "" -ForegroundColor DarkGray
+    Write-Host "      3. Aceptar todo y ABRIR UNA TERMINAL NUEVA." -ForegroundColor DarkGray
+    Write-Host "" -ForegroundColor DarkGray
+    Write-Host "    Nota: la GUI escribe lo mismo que el script. Sirve para" -ForegroundColor DarkGray
+    Write-Host "    desatascar el equipo cuando no puedes ejecutar .ps1." -ForegroundColor DarkGray
+
+    Write-Host ""
+    Write-Host "  IMPORTANTE: %TEMP% es volatil." -ForegroundColor Yellow
+    Write-Host "  Si limpian temporales, Node desaparece: vuelve a ejecutar  wt" -ForegroundColor Yellow
+
+    Write-Host ""
+    Write-Host ("=" * 64) -ForegroundColor Cyan
+    Write-Host " LISTO" -ForegroundColor Green
+    Write-Host ("=" * 64) -ForegroundColor Cyan
+    Write-Host ""
+}

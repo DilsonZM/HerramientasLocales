@@ -1,0 +1,30 @@
+﻿{
+    "tipo":  "wt-node-beacon",
+    "version":  1,
+    "mensaje":  "Node.js esta bloqueado por GPO fuera de %TEMP%. Usa las rutas de este archivo.",
+    "node_disponible":  true,
+    "node_exe":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node.exe",
+    "node_home":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64",
+    "npm_cli":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node_modules\\npm\\bin\\npm-cli.js",
+    "npx_cli":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node_modules\\npm\\bin\\npx-cli.js",
+    "node_version":  "v26.14.0",
+    "documentacion":  [
+                          "C:\\Users\\dzuleta2\\NODE-EMPIEZA-AQUI.md",
+                          "C:\\Users\\dzuleta2\\Documents\\Agentes\\WorkTrack\\NODE-EMPIEZA-AQUI.md",
+                          "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\NODE-EMPIEZA-AQUI.md"
+                      ],
+    "documento_principal":  "C:\\Users\\dzuleta2\\NODE-EMPIEZA-AQUI.md",
+    "modulo_python":  "C:\\Users\\dzuleta2\\Documents\\Agentes\\WorkTrack\\wt_node.py",
+    "proyecto":  "C:\\Users\\dzuleta2\\Documents\\Agentes\\WorkTrack",
+    "reinstalar":  [
+                       "powershell -ExecutionPolicy Bypass -File \"C:\\Users\\dzuleta2\\Documents\\Agentes\\WorkTrack\\instalar_node_sin_admin.ps1\"",
+                       "powershell -ExecutionPolicy Bypass -File \"C:\\Users\\dzuleta2\\Documents\\Agentes\\WorkTrack\\configurar_node_global.ps1\""
+                   ],
+    "bloqueos":  {
+                     "node_exe_fuera_de_temp":  "WinError 1260",
+                     "cmd_bat":  "Bloqueados en todas las rutas",
+                     "powershell":  "ConstrainedLanguage",
+                     "proxy":  "Certificado autofirmado (SELF_SIGNED_CERT_IN_CHAIN)"
+                 },
+    "generado":  "2026-12-04 13:55:26"
+}

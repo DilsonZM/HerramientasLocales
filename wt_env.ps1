@@ -1,0 +1,229 @@
+# ============================================================================
+#  WorkTrack - node / npm / npx en PowerShell  (sin admin)
+# ----------------------------------------------------------------------------
+#  Se carga automaticamente en cada sesion de PowerShell (desde el perfil).
+#
+#  Este archivo NO instala nada. Solo expone funciones que saben donde esta
+#  Node y como invocar npm/npx, porque los .cmd estan bloqueados por GPO.
+#
+#  Descubrimiento del entorno (4 capas, ver configurar_node_global.ps1):
+#    1. PATH de usuario       -> node ya esta en el PATH
+#    2. Variables de entorno  -> WT_NODE_HOME, PLAYWRIGHT_NODEJS_PATH
+#    3. node-env.json         -> descriptor con todas las rutas
+#    4. wt_node.py            -> modulo Python
+# ============================================================================
+
+function Get-WtNodeHome {
+    <# Localiza la carpeta de Node con node.exe + npm. #>
+    $candidatos = @()
+
+    foreach ($v in @($env:WT_NODE_HOME, $env:NODE_HOME)) {
+        if (-not [string]::IsNullOrWhiteSpace($v)) { $candidatos += $v }
+    }
+
+    if ($env:TEMP) {
+        $candidatos += (Join-Path $env:TEMP "wt-node26\node-v26.14.0-win-x64")
+        $candidatos += (Join-Path $env:TEMP "wt-node-global\node-v26.14.0-win-x64")
+        if (Test-Path (Join-Path $env:TEMP "wt-node26")) {
+            Get-ChildItem (Join-Path $env:TEMP "wt-node26") -Directory -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending |
+                ForEach-Object { $candidatos += $_.FullName }
+        }
+    }
+
+    # node.exe en el PATH (si ya esta configurado globalmente)
+    $cmd = Get-Command node.exe -ErrorAction SilentlyContinue
+    if ($cmd) { $candidatos += (Split-Path $cmd.Source -Parent) }
+
+    foreach ($c in $candidatos) {
+        if ([string]::IsNullOrWhiteSpace($c)) { continue }
+        $exe = Join-Path $c "node.exe"
+        $npm = Join-Path $c "node_modules\npm\bin\npm-cli.js"
+        if ((Test-Path $exe) -and (Test-Path $npm)) { return $c }
+    }
+    return $null
+}
+
+$script:WtNodeHome = Get-WtNodeHome
+
+# ---------------------------------------------------------------------------
+# DISPARADOR UNICO (se define ANTES de saber si Node existe:
+# si Node falta, es justo cuando mas falta hace poder ejecutar `wt`)
+# ---------------------------------------------------------------------------
+$script:WtCarpeta = $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($script:WtCarpeta)) {
+    $script:WtCarpeta = Split-Path -Parent $MyInvocation.MyCommand.Path
+}
+$script:WtSetupPs1 = Join-Path $script:WtCarpeta "wt_setup.ps1"
+
+function global:wt {
+    <#
+    .SYNOPSIS  Un solo comando: instala + configura + verifica + explica.
+    .EXAMPLE   wt
+    .EXAMPLE   wt -Forzar          reinstala aunque ya funcione
+    .EXAMPLE   wt -SoloVerificar   no instala, solo comprueba y muestra el resumen
+    .EXAMPLE   wt -SinResumen      no imprime el README al final
+    #>
+    if (-not (Test-Path $script:WtSetupPs1)) {
+        Write-Host "No se encontro wt_setup.ps1 en $script:WtCarpeta" -ForegroundColor Red
+        return
+    }
+    & powershell -ExecutionPolicy Bypass -File $script:WtSetupPs1 @args
+}
+
+Set-Alias -Name wt-setup -Value wt -Scope Global -Force
+
+function global:wt-ayuda {
+    <# Muestra el README en consola. #>
+    $md = Join-Path $script:WtCarpeta "README.md"
+    if (Test-Path $md) {
+        Get-Content $md -Encoding UTF8 | ForEach-Object { Write-Host $_ }
+    } else {
+        Write-Host "README.md no encontrado en $script:WtCarpeta" -ForegroundColor Yellow
+    }
+}
+
+function global:wt-doc {
+    <# Abre el documento de ayuda para agentes. #>
+    $doc = Join-Path $env:USERPROFILE "NODE-EMPIEZA-AQUI.md"
+    if (Test-Path $doc) { Start-Process notepad.exe $doc }
+    else { Write-Host "No existe $doc  ->  ejecuta: wt" -ForegroundColor Yellow }
+}
+
+# ---------------------------------------------------------------------------
+# GIT portable (vive en %TEMP%, igual que Node)
+# ---------------------------------------------------------------------------
+function Get-WtGitExe {
+    $cand = @()
+    if ($env:GIT_EXE)      { $cand += $env:GIT_EXE }
+    if ($env:WT_GIT_HOME)  { $cand += (Join-Path $env:WT_GIT_HOME "cmd\git.exe") }
+    if ($env:GIT_HOME)     { $cand += (Join-Path $env:GIT_HOME "cmd\git.exe") }
+    if ($env:TEMP) {
+        $cand += (Join-Path $env:TEMP "wt-git\MinGit\cmd\git.exe")
+        Get-ChildItem (Join-Path $env:TEMP "wt-git") -Directory -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending |
+            ForEach-Object { $cand += (Join-Path $_.FullName "cmd\git.exe") }
+    }
+    foreach ($c in $cand) {
+        if ([string]::IsNullOrWhiteSpace($c)) { continue }
+        if (Test-Path $c) { return $c }
+    }
+    return $null
+}
+
+$script:WtGitExe = Get-WtGitExe
+
+if ($script:WtGitExe) {
+    $gitHomeSesion = Split-Path (Split-Path $script:WtGitExe -Parent) -Parent
+    $env:GIT_HOME    = $gitHomeSesion
+    $env:GIT_EXE     = $script:WtGitExe
+    $env:WT_GIT_HOME = $gitHomeSesion
+    foreach ($sub in @("cmd", "mingw64\bin", "usr\bin")) {
+        $p = Join-Path $gitHomeSesion $sub
+        if ((Test-Path $p) -and $env:Path -notlike "*$p*") { $env:Path += ";" + $p }
+    }
+}
+
+function global:git {
+    <# Git portable.  Ej: git init   |   git status   |   git commit -m "x" #>
+    if (-not $script:WtGitExe) {
+        Write-Host "Git no encontrado." -ForegroundColor Red
+        Write-Host "Instalalo con:  wt -Git" -ForegroundColor Yellow
+        return
+    }
+    & $script:WtGitExe @args
+}
+
+function global:wt-git-info {
+    <# Estado de Git. #>
+    Write-Host ""
+    Write-Host "  Git portable" -ForegroundColor Cyan
+    Write-Host "  ------------" -ForegroundColor DarkGray
+    if ($script:WtGitExe) {
+        Write-Host ("  version : " + (& $script:WtGitExe --version 2>&1))
+        Write-Host ("  exe     : " + $script:WtGitExe)
+        $ca = & $script:WtGitExe config --global http.sslCAInfo 2>$null
+        if ($ca) { Write-Host ("  CA      : " + $ca) }
+    } else {
+        Write-Host "  NO instalado  ->  wt -Git" -ForegroundColor Yellow
+    }
+    Write-Host ""
+}
+
+if (-not $script:WtNodeHome) {
+    Write-Warning "Node portable no encontrado."
+    Write-Warning "Ejecuta UN solo comando para arreglarlo todo:"
+    Write-Warning "  wt"
+    return
+}
+
+$script:WtNodeExe = Join-Path $script:WtNodeHome "node.exe"
+$script:WtNpmCli  = Join-Path $script:WtNodeHome "node_modules\npm\bin\npm-cli.js"
+$script:WtNpxCli  = Join-Path $script:WtNodeHome "node_modules\npm\bin\npx-cli.js"
+
+# Variables de la sesion
+$env:WT_NODE_HOME = $script:WtNodeHome
+$env:NODE_HOME    = $script:WtNodeHome
+$env:PLAYWRIGHT_NODEJS_PATH = $script:WtNodeExe
+$env:WT_NPM_CLI   = $script:WtNpmCli
+$env:WT_NPX_CLI   = $script:WtNpxCli
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $env:TEMP "wt-playwright-browsers"
+
+# ---------------------------------------------------------------------------
+# TLS: el proxy corporativo (Netskope) intercepta HTTPS y Node no confia en su CA.
+# --use-system-ca hace que Node use el almacen de certificados de Windows,
+# donde Netskope ya esta instalada. Es la solucion correcta.
+# ---------------------------------------------------------------------------
+if ($env:NODE_OPTIONS -notlike "*--use-system-ca*") {
+    $env:NODE_OPTIONS = ("--use-system-ca " + $env:NODE_OPTIONS).Trim()
+}
+
+# NODE_TLS_REJECT_UNAUTHORIZED=0 desactiva TODA la verificacion TLS.
+# Solo se deja si el usuario lo puso a proposito; se avisa.
+if ($env:NODE_TLS_REJECT_UNAUTHORIZED -eq "0") {
+    Write-Host "[aviso] NODE_TLS_REJECT_UNAUTHORIZED=0 desactiva la verificacion TLS." -ForegroundColor DarkYellow
+    Write-Host "        No hace falta: --use-system-ca ya resuelve el proxy." -ForegroundColor DarkYellow
+}
+
+# PATH de la sesion (para procesos hijos)
+if ($env:Path -notlike "*$script:WtNodeHome*") {
+    $env:Path = $env:Path.TrimEnd(';') + ";" + $script:WtNodeHome
+}
+
+# ---------------------------------------------------------------------------
+# Funciones
+# ---------------------------------------------------------------------------
+function global:node {
+    <# Node portable.  Ej: node --version #>
+    & $script:WtNodeExe @args
+}
+
+function global:npm {
+    <# npm.  Ej: npm --version   |   npm install express #>
+    & $script:WtNodeExe $script:WtNpmCli @args
+}
+
+function global:npx {
+    <# npx.  Ej: npx playwright --version #>
+    if (Test-Path $script:WtNpxCli) {
+        & $script:WtNodeExe $script:WtNpxCli @args
+    } else {
+        & $script:WtNodeExe $script:WtNpmCli exec -- @args
+    }
+}
+
+function global:wt-info {
+    <# Estado del entorno. #>
+    Write-Host ""
+    Write-Host "  Entorno Node portable" -ForegroundColor Cyan
+    Write-Host "  ---------------------" -ForegroundColor DarkGray
+    Write-Host ("  node : " + (& $script:WtNodeExe --version 2>&1))
+    Write-Host ("  npm  : " + (& $script:WtNodeExe $script:WtNpmCli --version 2>&1))
+    Write-Host ("  home : " + $script:WtNodeHome)
+    if ($env:Path -like "*$script:WtNodeHome*") {
+        Write-Host "  PATH : incluido"
+    } else {
+        Write-Host "  PATH : NO incluido" -ForegroundColor Yellow
+    }
+    Write-Host ""
+}

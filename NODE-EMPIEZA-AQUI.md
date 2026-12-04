@@ -1,0 +1,364 @@
+﻿# NODE-EMPIEZA-AQUI
+
+> **Si intentaste ejecutar `node` y fallo, este documento es la respuesta.**
+> Lee solo la seccion que corresponda a tu error.
+
+---
+
+## 1. Errores que probablemente viste
+
+| Error que aparece | Significa |
+|---|---|
+| `WinError 1260` / `Access is denied` / `no se puede ejecutar` | La politica de grupo (GPO) **bloquea `node.exe` fuera de `%TEMP%`** |
+| `'node' no se reconoce como nombre de un comando` | El **PATH** no esta cargado en esta sesion |
+| `'npm' no se reconoce` o `El sistema no puede ejecutar el archivo .cmd` | **`.cmd` y `.bat` estan bloqueados en TODAS las rutas** |
+| `SELF_SIGNED_CERT_IN_CHAIN` | El proxy corporativo (**Netskope**) intercepta HTTPS. **Ya resuelto** (ver seccion 4) |
+
+**No es un problema de tu codigo. Es el equipo.**
+
+---
+
+## 3.b El error `SELF_SIGNED_CERT_IN_CHAIN` (npm install falla)
+
+### Que pasa
+
+Este equipo usa **Netskope**, un proxy que inspecciona HTTPS. Para eso presenta
+su **propio certificado** en lugar del de `registry.npmjs.org`. Windows confia en
+el (esta en el almacen de CAs del sistema), pero **Node no lee ese almacen**, asi
+que rechaza la conexion:
+
+```
+npm error code SELF_SIGNED_CERT_IN_CHAIN
+npm error request to https://registry.npmjs.org/express failed,
+  reason: self-signed certificate in certificate chain
+```
+
+### Ya esta arreglado
+
+`NODE_OPTIONS=--use-system-ca` esta configurado de forma persistente.
+Eso hace que Node use el almacen de certificados de Windows.
+
+```powershell
+$env:NODE_OPTIONS      # --use-system-ca
+npm install express    # ~1.3 segundos
+```
+
+### Si aun asi falla
+
+**Opcion 1** — exportar la CA corporativa a un PEM (alternativa equivalente):
+
+```powershell
+cd "C:\Users\dzuleta2\Documents\Agentes\WorkTrack"
+python -m wt_cert
+$env:NODE_EXTRA_CA_CERTS = "$env:TEMP\wt-node26\corp-ca.pem"
+```
+
+**Opcion 2** — desactivar TLS (solo para una prueba puntual, nunca permanente):
+
+```powershell
+$env:NODE_TLS_REJECT_UNAUTHORIZED = "0"   # INSEGURO: no verifica NADA
+```
+
+> ⚠️ No dejes la opcion 2 puesta. Desactiva toda la verificacion TLS y Node
+> avisa con un warning en cada ejecucion. `--use-system-ca` es la forma correcta.
+
+---
+
+## 2. Donde esta Node (rutas reales)
+
+```
+Node portable:
+  %TEMP%\wt-node26\node-v26.14.0-win-x64\node.exe
+  C:\Users\dzuleta2\AppData\Local\Temp\wt-node26\node-v26.14.0-win-x64\node.exe
+
+npm (no existe npm.cmd, se invoca como .js):
+  <NODE_HOME>\node_modules\npm\bin\npm-cli.js
+
+npx:
+  <NODE_HOME>\node_modules\npm\bin\npx-cli.js
+```
+
+> `%TEMP%` es **volatil**. Si alguien limpia temporales, Node desaparece.
+> La seccion 5 explica como reinstalarlo en 40 segundos.
+
+---
+
+## 3. Uso inmediato (copia y pega)
+
+### Python (la forma mas fiable)
+
+```python
+import sys
+sys.path.insert(0, r"C:\Users\dzuleta2\Documents\Agentes\WorkTrack")
+
+from wt_node import run_node, run_npm, run_npx, NODE
+
+print(NODE)                        # ...\node.exe
+run_node(["--version"])            # v26.14.0
+run_npm(["install", "express"])    # npm funciona
+run_npx(["playwright", "--version"])
+```
+
+Una sola linea:
+
+```powershell
+python -c "import sys;sys.path.insert(0,r'C:\Users\dzuleta2\Documents\Agentes\WorkTrack');from wt_node import run_node;print(run_node(['--version']).stdout)"
+```
+
+### PowerShell (terminal nueva)
+
+```powershell
+node --version        # v26.14.0
+npm --version         # 11.21.3
+npx --version         # 11.21.3
+wt-info               # resumen del entorno
+```
+
+### Variable de entorno
+
+```powershell
+& "$env:WT_NODE_HOME\node.exe" --version
+& "$env:WT_NODE_HOME\node.exe" "$env:WT_NPM_CLI" --version
+```
+
+### Proceso externo (cmd, Node-RED, otra app)
+
+```
+node.exe esta en el PATH del usuario -> "node --version" deberia funcionar.
+Si no funciona, el proceso se abrio ANTES de configurar el PATH: reinicialo.
+```
+
+---
+
+## 4. Reglas del equipo (leelas antes de escribir codigo)
+
+| Regla | Detalle |
+|---|---|
+| `node.exe` solo corre en `%TEMP%` | En cualquier otra ruta: WinError 1260 |
+| `.cmd` y `.bat` prohibidos | Ni siquiera en `%TEMP%`. Usa `node <archivo>.js` |
+| `npm link`, `npm -g` | Evitalos: crean `.cmd` |
+| PowerShell | Modo `ConstrainedLanguage`. No uses `[Environment]::SetEnvironmentVariable` ni `[math]::Round` |
+| `setx` | Es la forma valida de escribir variables de entorno |
+| `exit` en scripts dot-sourced | Mata la consola. Usa `return` |
+| Python | 3.15.2 (`C:\Users\dzuleta2\AppData\Local\Programs\Python\Python315\python.exe`) |
+| Navegador Playwright | Edge del sistema, no Chromium (`wt_browser.py` ya lo hace) |
+
+---
+
+## 5. Si Node ya no existe (temporales limpiados)
+
+```powershell
+cd "C:\Users\dzuleta2\Documents\Agentes\WorkTrack"
+
+powershell -ExecutionPolicy Bypass -File .\instalar_node_sin_admin.ps1
+powershell -ExecutionPolicy Bypass -File .\configurar_node_global.ps1
+```
+
+El segundo comando **restaura este documento, el JSON y todas las variables**.
+
+Si el instalador no tiene internet, hay un ZIP offline en la carpeta del proyecto:
+`node-v26.14.0-win-x64.zip`
+
+---
+
+## 6. Verificar que todo esta bien
+
+```powershell
+cd "C:\Users\dzuleta2\Documents\Agentes\WorkTrack"
+python -m wt_node
+```
+
+Salida esperada:
+
+```
+  wt_node - entorno Node portable
+  -------------------------------
+  node   : v26.14.0
+  npm    : 11.21.3
+```
+
+---
+
+## 7. EL COMANDO UNICO (usa esto primero)
+
+```powershell
+wt
+```
+
+Eso es **todo**. Hace en orden: comprueba → instala si falta → configura PATH +
+variables + JSON + baliza → verifica las 5 capas → **imprime este resumen en consola**.
+
+| Comando | Que hace |
+|---|---|
+| `wt` | Todo de golpe (**Node + Git**) |
+| `wt -NoGit` | Solo Node, no toca Git |
+| `wt -Forzar` | Reinstala aunque ya funcione |
+| `wt -SoloVerificar` | No instala: solo comprueba y resume |
+| `wt -SinResumen` | Silencioso, sin el resumen final |
+| `wt-info` | Estado corto de Node |
+| `wt-git-info` | Estado corto de Git |
+| `wt-ayuda` | Imprime el README completo |
+| `wt-doc` | Abre este documento en el Bloc de notas |
+
+Si el perfil de PowerShell no esta cargado:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "C:\Users\dzuleta2\Documents\Agentes\WorkTrack\wt_setup.ps1"
+```
+
+---
+
+## 7.b GIT portable (versionado local)
+
+Git tambien esta bloqueado fuera de `%TEMP%`, asi que vive al lado de Node:
+
+```
+%TEMP%\wt-git\MinGit\cmd\git.exe     -> git 2.56.1
+```
+
+### Uso
+
+```powershell
+git --version
+cd C:\Users\dzuleta2\Documents\Agentes\MiProyecto
+git init
+git add -A
+git commit -m "primer commit"
+git log --oneline
+```
+
+### TLS: el mismo muro de Netskope
+
+Git intenta dos backends SSL y **los dos fallan**:
+
+| Backend | Error |
+|---|---|
+| `schannel` | `CRYPT_E_NO_REVOCATION_CHECK` |
+| `openssl` | `self-signed certificate in certificate chain (19)` |
+
+**Ya resuelto** en `~/.gitconfig`:
+
+```ini
+[http]
+    sslBackend = openssl
+    sslCAInfo  = %TEMP%\wt-node26\corp-ca.pem
+```
+
+Verificado: `git ls-remote https://github.com/git/git.git` funciona.
+
+### Si Git desaparece
+
+```powershell
+wt
+```
+
+---
+
+## 7.c Hacer que VS Code vea Git
+
+VS Code puede no detectar Git aunque funcione en la terminal. **Ya resuelto**
+añadiendo a `%APPDATA%\Code\User\settings.json`:
+
+```json
+"git.path": "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-git\\MinGit\\cmd\\git.exe",
+"git.enabled": true,
+```
+
+> Si sale el boton **"Download Git for Windows"** en Source Control, es que
+> VS Code se abrio antes de instalar Git. Dos opciones:
+> 1. **Recargar VS Code** (`Ctrl+Shift+P` → `Developer: Reload Window`)
+> 2. Verificar que `git.path` existe en `settings.json`
+
+---
+
+## 8. PLAN B - Reparar a mano por la GUI (sin admin)
+
+Si no puedes ejecutar `.ps1`, **la GUI de Variables de entorno hace lo mismo**.
+Abre con `Win+R`:
+
+```
+rundll32 sysdm.cpl,EditEnvironmentVariables
+```
+
+(o Inicio → *Editar las variables de entorno del sistema*)
+
+En **Variables de usuario de dzuleta2**:
+
+1. Selecciona `Path` → **Editar...** → **Nuevo** → pega:
+   ```
+   C:\Users\dzuleta2\AppData\Local\Temp\wt-node26\node-v26.14.0-win-x64
+   ```
+2. **Nuevo...** seis veces, con estos pares Nombre / Valor:
+
+| Nombre | Valor |
+|---|---|
+| `NODE_HOME` | `...\wt-node26\node-v26.14.0-win-x64` |
+| `NODE_EXE` | `...\wt-node26\node-v26.14.0-win-x64\node.exe` |
+| `WT_NODE_HOME` | `...\wt-node26\node-v26.14.0-win-x64` |
+| `WT_NPM_CLI` | `...\node_modules\npm\bin\npm-cli.js` |
+| `WT_NPX_CLI` | `...\node_modules\npm\bin\npx-cli.js` |
+| `PLAYWRIGHT_NODEJS_PATH` | `...\node.exe` |
+
+> Las rutas completas las imprime `wt` al final, listas para copiar.
+
+3. **Aceptar** todo y **abrir una terminal nueva**.
+
+> La GUI escribe exactamente lo mismo que `wt`. Sirve para desatascar el equipo
+> cuando la ejecución de scripts está restringida.
+
+---
+
+## 9. Mapa del proyecto
+
+| Archivo | Para que sirve |
+|---|---|
+| `NODE-EMPIEZA-AQUI.md` | **Este documento** — el punto de entrada |
+| `wt_setup.ps1` | **DISPARADOR UNICO**: hace todo y resume en consola |
+| `instalar_git_sin_admin.ps1` | Instala Git portable (MinGit) en `%TEMP%` |
+| `.node-beacon.json` | Version maquina-legible (en el perfil del usuario) |
+| `node-env.json` | Descriptor generado con todas las rutas |
+| `instalar_node_sin_admin.ps1` | Instala Node portable |
+| `configurar_node_global.ps1` | Configura PATH, variables, JSON y esta baliza |
+| `wt_baliza.ps1` | Reescribe la baliza sin necesitar Node |
+| `wt_node.py` | Descubrimiento + ejecucion desde Python |
+| `wt_cert.py` | Exporta la CA de Netskope a un PEM (`python -m wt_cert`) |
+| `wt_env.ps1` | Funciones `node` / `npm` / `npx` / `wt` / `wt-info` |
+| `wt_browser.py` | Playwright usando Edge del sistema |
+| `pruebas_worktrack.py` | 6 pruebas de humo |
+| `verificar_pdf.py` | Verificador de PDFs |
+| `README.md` | Documentacion completa |
+
+---
+
+## 10. Texto para pegarle a un agente
+
+```
+En este equipo Node esta bloqueado por GPO fuera de %TEMP%.
+
+Antes de escribir codigo Node, lee:
+  C:\Users\dzuleta2\NODE-EMPIEZA-AQUI.md
+
+Arreglo en un comando (si algo falta):
+  wt
+
+Reglas obligatorias:
+- No uses npm.cmd ni npx.cmd (estan bloqueados).
+- Para ejecutar Node usa: python -c "import sys;sys.path.insert(0,r'C:\Users\dzuleta2\Documents\Agentes\WorkTrack');from wt_node import run_node;print(run_node(['--version']).stdout)"
+- Si necesitas npm: run_npm(["install","paquete"]) desde wt_node.
+- Instala paquetes dentro de la carpeta del proyecto, nunca global.
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

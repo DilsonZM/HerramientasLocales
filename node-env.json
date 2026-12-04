@@ -1,0 +1,18 @@
+﻿{
+    "node_version":  "v26.14.0",
+    "node_exe":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node.exe",
+    "node_home":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64",
+    "npm_cli":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node_modules\\npm\\bin\\npm-cli.js",
+    "npx_cli":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node_modules\\npm\\bin\\npx-cli.js",
+    "npm_version":  "11.21.3",
+    "playlist_ready":  true,
+    "bloqueo_gpo":  "Solo se permite ejecutar .exe dentro de %TEMP%. .cmd y .bat estan bloqueados.",
+    "como_usar":  {
+                      "powershell_interactivo":  "node --version   (cargado por wt_env.ps1)",
+                      "proceso_externo":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node.exe --version",
+                      "npm":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node.exe C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node_modules\\npm\\bin\\npm-cli.js install \u003cpaquete\u003e",
+                      "npx":  "C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node.exe C:\\Users\\dzuleta2\\AppData\\Local\\Temp\\wt-node26\\node-v26.14.0-win-x64\\node_modules\\npm\\bin\\npx-cli.js \u003ccomando\u003e",
+                      "python":  "from wt_node import NODE, NPM_CLI"
+                  },
+    "generado":  "2026-12-04 13:55:24"
+}
