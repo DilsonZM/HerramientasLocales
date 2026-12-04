@@ -20,13 +20,15 @@ git --version    # git version 2.56.1.windows.2
 ### En un equipo nuevo
 
 ```powershell
-# 1. Clona (o copia) este repositorio
+# 1. Clona este repositorio
 git clone https://github.com/DilsonZM/HerramientasLocales.git
 cd HerramientasLocales
 
-# 2. Consigue los binarios (vendor\ o la Release de GitHub)
-#    vendor\node-v26.14.0-win-x64.zip
-#    vendor\MinGit-2.56.1.2-64-bit.zip
+# 2. Descarga los binarios desde la Release
+$v = "https://github.com/DilsonZM/HerramientasLocales/releases/download/v1.0.0"
+New-Item -ItemType Directory vendor -Force | Out-Null
+Invoke-WebRequest "$v/node-v26.14.0-win-x64.zip"    -OutFile vendor\node-v26.14.0-win-x64.zip    -UseBasicParsing
+Invoke-WebRequest "$v/MinGit-2.56.1.2-64-bit.zip"   -OutFile vendor\MinGit-2.56.1.2-64-bit.zip   -UseBasicParsing
 
 # 3. Instala todo
 powershell -ExecutionPolicy Bypass -File .\scripts\instalar_node_sin_admin.ps1
@@ -309,10 +311,25 @@ El instalador de Node es **idempotente**: si ya existe y funciona, no hace nada.
 ## 🗂️ Repositorio
 
 - **Código:** https://github.com/DilsonZM/HerramientasLocales
-- **Binarios:** https://github.com/DilsonZM/HerramientasLocales/releases
+- **Binarios (Release v1.0.0):** https://github.com/DilsonZM/HerramientasLocales/releases/tag/v1.0.0
 
-Los ZIPs de Node y MinGit se publican como *assets* de la Release, no en el árbol
-de código. Eso mantiene el clon en ~100 KB en vez de ~90 MB.
+| Asset | Tamaño | Descarga directa |
+|---|---|---|
+| `node-v26.14.0-win-x64.zip` | 41.097.160 bytes (39.2 MB) | [descargar](https://github.com/DilsonZM/HerramientasLocales/releases/download/v1.0.0/node-v26.14.0-win-x64.zip) |
+| `MinGit-2.56.1.2-64-bit.zip` | 52.686.313 bytes (50.2 MB) | [descargar](https://github.com/DilsonZM/HerramientasLocales/releases/download/v1.0.0/MinGit-2.56.1.2-64-bit.zip) |
+
+Los ZIPs viven como *assets* de la Release, no en el árbol de código.
+Eso mantiene el clon en **~100 KB** en vez de ~90 MB.
+
+### Subir una nueva Release
+
+```powershell
+# El token se puede reutilizar desde las credenciales guardadas de Git
+python scripts\subir_release.py --check   # verificacion previa
+python scripts\subir_release.py           # sube
+```
+
+Requiere `$env:GITHUB_TOKEN` con permiso `repo`.
 
 ---
 
