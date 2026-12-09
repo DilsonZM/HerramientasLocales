@@ -198,13 +198,55 @@ if ($modoValidar) {
         Write-Host ("=" * 64) -ForegroundColor Yellow
         Write-Host " FALTA ALGO - ejecuta:  wt -Instalar" -ForegroundColor Yellow
         Write-Host ("=" * 64) -ForegroundColor Yellow
+        Write-Host ""
+        Write-Host "  Otros comandos:" -ForegroundColor White
+        Write-Host "    wt -Instalar      instala y configura lo que falte" -ForegroundColor DarkGray
+        Write-Host "    wt-info           estado corto de Node" -ForegroundColor DarkGray
+        Write-Host "    wt-git-info       estado corto de Git" -ForegroundColor DarkGray
+        Write-Host "    wt-ayuda          documentacion completa" -ForegroundColor DarkGray
+        Write-Host ""
+        return
     }
+
+    # -----------------------------------------------------------------------
+    # COMO USARLO (el bloque que necesitan las IA y las personas)
+    # -----------------------------------------------------------------------
+    $lib  = Join-Path $raiz "lib"
+    $proy = $raiz
+
     Write-Host ""
-    Write-Host "  Otros comandos:" -ForegroundColor White
-    Write-Host "    wt -Instalar      instala y configura lo que falte" -ForegroundColor DarkGray
-    Write-Host "    wt-info           estado corto de Node" -ForegroundColor DarkGray
-    Write-Host "    wt-git-info       estado corto de Git" -ForegroundColor DarkGray
-    Write-Host "    wt-ayuda          documentacion completa" -ForegroundColor DarkGray
+    Write-Host "  COMO USAR NODE" -ForegroundColor White
+    Write-Host "  --------------" -ForegroundColor DarkGray
+    Write-Host ""
+    Write-Host "  PowerShell / cmd (ya funciona, esta en el PATH):" -ForegroundColor DarkGray
+    Write-Host "      node --version" -ForegroundColor Gray
+    Write-Host '      node script.js' -ForegroundColor Gray
+    Write-Host "      node `"`$env:WT_NPM_CLI`" install express" -ForegroundColor Gray
+    Write-Host ""
+    Write-Host "  Python (lo mas fiable, no depende del PATH):" -ForegroundColor DarkGray
+    Write-Host "      import sys" -ForegroundColor Gray
+    Write-Host ("      sys.path.insert(0, r`"" + $lib + "`")") -ForegroundColor Gray
+    Write-Host "      from wt_node import run_node, run_npm, run_npx" -ForegroundColor Gray
+    Write-Host "" 
+    Write-Host "      run_node([`"--version`"])" -ForegroundColor Gray
+    Write-Host "      run_npm([`"install`", `"express`"])" -ForegroundColor Gray
+    Write-Host ""
+    Write-Host "  GIT" -ForegroundColor White
+    Write-Host "  ---" -ForegroundColor DarkGray
+    Write-Host "      git status  |  git add -A  |  git commit -m `"...`"  |  git push" -ForegroundColor Gray
+    Write-Host ""
+    Write-Host "  REGLAS QUE NO PUEDES ROMPER" -ForegroundColor White
+    Write-Host "  ---------------------------" -ForegroundColor DarkGray
+    Write-Host "      NO uses npm.cmd ni npx.cmd  -> no existen (GPO bloquea .cmd)" -ForegroundColor Yellow
+    Write-Host "      NO copies node.exe fuera de %TEMP%  -> blocked by group policy" -ForegroundColor Yellow
+    Write-Host "      NO uses npm install -g / npm link  -> crean .cmd" -ForegroundColor Yellow
+    Write-Host "      NO uses `$env:NODE_TLS_REJECT_UNAUTHORIZED=0  -> ya esta resuelto" -ForegroundColor Yellow
+    Write-Host ""
+    Write-Host "  SI ALGO FALLA" -ForegroundColor White
+    Write-Host "  -------------" -ForegroundColor DarkGray
+    Write-Host "      wt -Instalar     reinstala y reconfigura" -ForegroundColor Gray
+    Write-Host "      wt-diagnostico   explica que pasa" -ForegroundColor Gray
+    Write-Host ("      Documentacion : " + (Join-Path $env:USERPROFILE "NODE-EMPIEZA-AQUI.md")) -ForegroundColor DarkGray
     Write-Host ""
     return
 }

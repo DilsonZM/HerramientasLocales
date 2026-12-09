@@ -93,6 +93,17 @@ $contenido = $contenido -replace '__CARPETA__', $raiz
 $contenido = $contenido -replace '<usuario>', $env:USERNAME
 
 # ---------------------------------------------------------------------------
+# Guia de uso para IAs (documento aparte, mas corto y directo)
+# ---------------------------------------------------------------------------
+$origenGuia = Join-Path $raiz "docs\COMO-USAR-NODE-AQUI.md"
+$guiaContenido = $null
+if (Test-Path $origenGuia) {
+    $guiaContenido = Get-Content $origenGuia -Raw -Encoding UTF8
+    $guiaContenido = $guiaContenido -replace '__CARPETA__', $raiz
+    $guiaContenido = $guiaContenido -replace '<usuario>', $env:USERNAME
+}
+
+# ---------------------------------------------------------------------------
 # Localizar Node (opcional: la baliza funciona sin Node)
 # ---------------------------------------------------------------------------
 $nodeHome = $null
@@ -188,6 +199,19 @@ if ($perfil) {
 }
 
 # ---------------------------------------------------------------------------
+# Guia de uso para IAs (en el perfil, con las rutas ya resueltas)
+# ---------------------------------------------------------------------------
+if ($perfil -and $guiaContenido) {
+    $guiaDestino = Join-Path $perfil "COMO-USAR-NODE-AQUI.md"
+    try {
+        Set-Content -Path $guiaDestino -Value $guiaContenido -Encoding UTF8 -ErrorAction Stop
+        Say ("  [OK] {0}" -f $guiaDestino) Green
+    } catch {
+        Say ("  [X ] {0}" -f $guiaDestino) DarkYellow
+    }
+}
+
+# ---------------------------------------------------------------------------
 # Version maquina-legible
 # ---------------------------------------------------------------------------
 $beacon = [ordered]@{
@@ -202,11 +226,31 @@ $beacon = [ordered]@{
     node_version      = if ($nodeExe) { (& $nodeExe --version 2>$null) } else { $null }
     documentacion     = @($escritos)
     documento_principal = if ($perfil) { Join-Path $perfil "NODE-EMPIEZA-AQUI.md" } else { $origenMd }
+    guia_para_ia     = if ($perfil) { Join-Path $perfil "COMO-USAR-NODE-AQUI.md" } else { $origenGuia }
     modulo_python     = Join-Path $raiz "lib\wt_node.py"
     proyecto          = $raiz
+    comando_validar   = "wt"
+    comando_instalar  = "wt -Instalar"
     reinstalar        = @(
         "powershell -ExecutionPolicy Bypass -File `"$(Join-Path $raiz 'scripts\instalar_node_sin_admin.ps1')`"",
         "powershell -ExecutionPolicy Bypass -File `"$(Join-Path $raiz 'scripts\configurar_node_global.ps1')`""
+    )
+    # Formas correctas de invocar node y npm (lo que una IA necesita saber)
+    uso = [ordered]@{
+        node_nativo     = "subprocess.run(['node','--version'])   # esta en el PATH"
+        node_ruta       = "& `"<node_exe>`" --version"
+        npm_powershell  = "node `"`$env:WT_NPM_CLI`" install <paquete>"
+        npm_python      = "from wt_node import run_npm; run_npm(['install','<paquete>'])"
+        git_nativo      = "git status / git add -A / git commit -m 'x' / git push"
+        verificar       = "wt"
+    }
+    prohibido = @(
+        "npm.cmd / npx.cmd  -> no existen (GPO bloquea .cmd en todas las rutas)"
+        "copiar node.exe fuera de %TEMP%  -> blocked by group policy"
+        "npm install -g / npm link  -> crean .cmd"
+        "NODE_TLS_REJECT_UNAUTHORIZED=0  -> ya resuelto con NODE_OPTIONS"
+        "en PowerShell: [Environment]::SetEnvironmentVariable, [math]::Round, Add-Type"
+        "leer JSON con encoding='utf-8'  -> usar 'utf-8-sig' (PowerShell escribe BOM)"
     )
     bloqueos = [ordered]@{
         node_exe_fuera_de_temp = "WinError 1260"
