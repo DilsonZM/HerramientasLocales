@@ -64,7 +64,52 @@ $zipVendor  = Join-Path $vendor $zipNombre             # copia offline del repo
 Titulo "Git portable para %TEMP% (sin admin)"
 
 # ---------------------------------------------------------------------------
-# 0. Ya funciona?
+# 5b. TLS para el proxy corporativo (Netskope)   [definido antes de usarse]
+# ---------------------------------------------------------------------------
+function Configurar-TLS {
+    param([string]$Exe, [string]$Raiz)
+
+    Say ""
+    Say "[5b] Configurando TLS para el proxy corporativo"
+
+    $pemCa = Join-Path $env:TEMP "wt-node26\corp-ca.pem"
+    if (-not (Test-Path $pemCa)) {
+        $pyCandidatos = @(
+            "C:\Users\$env:USERNAME\AppData\Local\Programs\Python\Python315\python.exe",
+            "py"
+        )
+        $pyOk = $null
+        foreach ($p in $pyCandidatos) {
+            if ($p -eq "py") { $pyOk = "py"; break }
+            if (Test-Path $p) { $pyOk = $p; break }
+        }
+        if ($pyOk) {
+            Say "    Generando CA corporativa..." DarkGray
+            $libDir = Join-Path $Raiz "lib"
+            & $pyOk -c "import sys;sys.path.insert(0,r'$libDir');import wt_cert;wt_cert.exportar_ca()" 2>$null | Out-Null
+        }
+    }
+
+    if (Test-Path $pemCa) {
+        & $Exe config --global http.sslBackend openssl 2>$null
+        & $Exe config --global http.sslCAInfo  $pemCa 2>$null
+        Say "    http.sslBackend = openssl" DarkGray
+        Say "    http.sslCAInfo  = $pemCa" DarkGray
+
+        $test = & $Exe ls-remote --exit-code https://github.com/git/git.git HEAD 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            Say "    OK  GitHub accesible (TLS resuelto)" Green
+        } else {
+            Say "    !!  GitHub no accesible aun" DarkYellow
+        }
+    } else {
+        Say "    !!  No hay PEM de la CA corporativa." DarkYellow
+        Say "        Arreglalo con:  python -m wt_cert" Yellow
+    }
+}
+
+# ---------------------------------------------------------------------------
+# 0. Ya funciona?  -> si si, solo asegurar TLS y salir
 # ---------------------------------------------------------------------------
 if (-not $Forzar -and (Test-Path $gitExe)) {
     $v = & $gitExe --version 2>$null
@@ -72,6 +117,9 @@ if (-not $Forzar -and (Test-Path $gitExe)) {
         Say ""
         Say "  Git ya funciona: $v" Green
         Say "  Ruta           : $gitExe" DarkGray
+        # IMPORTANTE: el TLS vive en ~/.gitconfig, que puede perderse.
+        # Se reaplica SIEMPRE, aunque Git ya este instalado.
+        Configurar-TLS -Exe $gitExe -Raiz $raiz
         Say ""
         Say "  Usa -Forzar para reinstalar." DarkYellow
         return
@@ -264,43 +312,13 @@ if (-not $nombreGit -or -not $emailGit) {
 # ---------------------------------------------------------------------------
 # 5b. TLS para el proxy corporativo (Netskope)
 # ---------------------------------------------------------------------------
-# Git usa dos backends SSL:
-#   - schannel  -> almacen de Windows, pero falla con CRYPT_E_NO_REVOCATION_CHECK
-#   - openssl   -> da "self-signed certificate in certificate chain (19)"
+# Git usa dos backends SSL y los dos fallan con el proxy:
+#   - schannel  -> CRYPT_E_NO_REVOCATION_CHECK
+#   - openssl   -> self-signed certificate in certificate chain (19)
 #
 # Solucion: backend OpenSSL + el PEM de la CA de Netskope.
-Say ""
-Say "[5b] Configurando TLS para el proxy corporativo"
-
-$pemCa = Join-Path $env:TEMP "wt-node26\corp-ca.pem"
-if (-not (Test-Path $pemCa)) {
-    # Intentar generarlo con wt_cert.py
-    $py = Get-Command python -ErrorAction SilentlyContinue
-    if ($py) {
-        Say "    Generando CA corporativa con wt_cert.py..." DarkGray
-        & python -c "import sys;sys.path.insert(0,r'$(Join-Path $raiz 'lib')');import wt_cert;wt_cert.exportar_ca()" 2>$null | Out-Null
-    }
-}
-
-if (Test-Path $pemCa) {
-    & $gitExe config --global http.sslBackend openssl 2>$null
-    & $gitExe config --global http.sslCAInfo  $pemCa 2>$null
-    Say "    http.sslBackend = openssl" DarkGray
-    Say "    http.sslCAInfo  = $pemCa" DarkGray
-
-    # Verificar acceso real a GitHub
-    $test = & $gitExe ls-remote --exit-code https://github.com/git/git.git HEAD 2>&1
-    if ($LASTEXITCODE -eq 0) {
-        Say "    OK  GitHub accesible (TLS resuelto)" Green
-    } else {
-        Say "    !!  GitHub no accesible aun: $($test -join ' ')" DarkYellow
-        Say "        Puede que el proxy exija configuracion adicional." DarkYellow
-    }
-} else {
-    Say "    !!  No hay PEM de la CA corporativa." DarkYellow
-    Say "        HTTPS a GitHub puede fallar con SELF_SIGNED_CERT_IN_CHAIN." DarkYellow
-    Say "        Arreglalo con:  python -m wt_cert" Yellow
-}
+# La funcion Configurar-TLS esta definida arriba (seccion 0).
+Configurar-TLS -Exe $gitExe -Raiz $raiz
 
 # ---------------------------------------------------------------------------
 # 6. Copia offline del ZIP (junto a Git, no en el proyecto)
