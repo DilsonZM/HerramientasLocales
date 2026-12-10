@@ -13,6 +13,18 @@
 #    4. wt_node.py            -> modulo Python
 # ============================================================================
 
+# ---------------------------------------------------------------------------
+# GUARD DE IDEMPOTENCIA
+# ---------------------------------------------------------------------------
+# PowerShell carga DOS perfiles: CurrentUserAllHosts (profile.ps1) y
+# CurrentUserCurrentHost (Microsoft.PowerShell_profile.ps1 o VSCode_profile.ps1).
+# Si ambos hacen dot-source de este archivo, se ejecuta 2 veces y los avisos
+# salen duplicados. Este guard lo evita.
+if ($global:WtEnvCargado) {
+    return
+}
+$global:WtEnvCargado = $true
+
 function Get-WtNodeHome {
     <# Localiza la carpeta de Node con node.exe + npm. #>
     $candidatos = @()
@@ -188,7 +200,8 @@ function global:wt-doc {
 # ---------------------------------------------------------------------------
 # GIT portable (vive en %TEMP%, igual que Node)
 # ---------------------------------------------------------------------------
-function Get-WtGitExe {
+function global:Get-WtGitExe {
+    <# Busca git.exe. Global porque las funciones global:git lo invocan. #>
     $cand = @()
     if ($env:GIT_EXE)      { $cand += $env:GIT_EXE }
     if ($env:WT_GIT_HOME)  { $cand += (Join-Path $env:WT_GIT_HOME "cmd\git.exe") }
@@ -221,31 +234,35 @@ if (${global:WtGitExe}) {
 
 function global:git {
     <# Git portable.  Ej: git init   |   git status   |   git commit -m "x" #>
-    if (-not ${global:WtGitExe}) {
+    # Se busca en el momento de la llamada, NO al cargar el perfil:
+    # si Git se instala despues, la funcion sigue funcionando.
+    $exe = Get-WtGitExe
+    if (-not $exe) {
         Write-Host "Git portable no encontrado." -ForegroundColor Red
         Write-Host ""
         Write-Host "  Instalalo con UN comando:" -ForegroundColor Yellow
-        Write-Host "    wt" -ForegroundColor White
+        Write-Host "    wt -Instalar" -ForegroundColor White
         Write-Host ""
         Write-Host "  O usa la ruta completa:" -ForegroundColor Yellow
         Write-Host "    `$env:TEMP\wt-git\MinGit\cmd\git.exe --version" -ForegroundColor DarkGray
         return
     }
-    & ${global:WtGitExe} @args
+    & $exe @args
 }
 
 function global:wt-git-info {
     <# Estado de Git. #>
+    $exe = Get-WtGitExe
     Write-Host ""
     Write-Host "  Git portable" -ForegroundColor Cyan
     Write-Host "  ------------" -ForegroundColor DarkGray
-    if (${global:WtGitExe}) {
-        Write-Host ("  version : " + (& ${global:WtGitExe} --version 2>&1))
-        Write-Host ("  exe     : " + ${global:WtGitExe})
-        $ca = & ${global:WtGitExe} config --global http.sslCAInfo 2>$null
+    if ($exe) {
+        Write-Host ("  version : " + (& $exe --version 2>&1))
+        Write-Host ("  exe     : " + $exe)
+        $ca = & $exe config --global http.sslCAInfo 2>$null
         if ($ca) { Write-Host ("  CA      : " + $ca) }
     } else {
-        Write-Host "  NO instalado  ->  wt -Git" -ForegroundColor Yellow
+        Write-Host "  NO instalado  ->  wt -Instalar" -ForegroundColor Yellow
     }
     Write-Host ""
 }

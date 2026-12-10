@@ -321,13 +321,41 @@ if (Test-Path $jsonProyecto) { Ok ("CAPA 3  " + $jsonProyecto) }
 else { Aviso "CAPA 3  node-env.json ausente" }
 
 # CAPA 4 - modulo Python
-$py = Get-Command python -ErrorAction SilentlyContinue
-if ($py) {
-    $salida = & python -c "import sys;sys.path.insert(0,r'$lib');from wt_node import run_node;print(run_node(['--version']).stdout.strip())" 2>&1
+# OJO: `python` en el PATH suele ser el alias de Microsoft Store, que NO es
+# un Python real y falla con "no se encontro Python". Se busca el ejecutable
+# de verdad primero.
+$pyExe = $null
+foreach ($c in @(
+    (Join-Path $env:LOCALAPPDATA "Programs\Python\Python315\python.exe"),
+    (Join-Path $env:LOCALAPPDATA "Programs\Python\Python314\python.exe"),
+    (Join-Path $env:LOCALAPPDATA "Programs\Python\Python313\python.exe"),
+    (Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe")
+)) {
+    if (Test-Path $c) { $pyExe = $c; break }
+}
+if (-not $pyExe) {
+    # Buscar cualquier Python3* en Programs
+    $base = Join-Path $env:LOCALAPPDATA "Programs\Python"
+    if (Test-Path $base) {
+        $dir = Get-ChildItem $base -Directory -Filter "Python3*" -ErrorAction SilentlyContinue |
+               Sort-Object Name -Descending | Select-Object -First 1
+        if ($dir) {
+            $cand = Join-Path $dir.FullName "python.exe"
+            if (Test-Path $cand) { $pyExe = $cand }
+        }
+    }
+}
+if (-not $pyExe) {
+    $cmdPy = Get-Command python.exe -ErrorAction SilentlyContinue
+    if ($cmdPy -and $cmdPy.Source -notlike "*WindowsApps*") { $pyExe = $cmdPy.Source }
+}
+
+if ($pyExe) {
+    $salida = & $pyExe -c "import sys;sys.path.insert(0,r'$lib');from wt_node import run_node;print(run_node(['--version']).stdout.strip())" 2>&1
     if ($salida -match "^v\d") { Ok ("CAPA 4  wt_node.py -> " + $salida) }
-    else { Aviso ("CAPA 4  wt_node.py respondio: " + $salida) }
+    else { Aviso ("CAPA 4  wt_node.py respondio: " + ($salida -join " ")) }
 } else {
-    Aviso "CAPA 4  python no esta en el PATH"
+    Aviso "CAPA 4  no se encontro python.exe real (el del PATH es el alias de Store)"
 }
 
 # CAPA 5 - baliza

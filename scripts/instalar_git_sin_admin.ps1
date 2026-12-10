@@ -280,11 +280,13 @@ Say "[5] Configuracion inicial de Git"
 
 # Configuracion basica (solo si no existe)
 # Los datos de identidad se autodetectan: no se fijan valores de una persona.
-$cfg = @{
+# NOTA: se usa [ordered]@{} (sintaxis de cast) porque `-as [ordered]` NO existe
+# y falla con "Unable to find type [ordered]" en PowerShell 5.1.
+$cfg = [ordered]@{
     "init.defaultBranch" = "main"
     "core.autocrlf"      = "false"        # respetar saltos de linea tal cual
     "core.longpaths"     = "true"         # rutas > 260 caracteres
-} -as [ordered]
+}
 
 # user.name / user.email: solo si el usuario ya los tiene configurados en otro
 # lado, o si se pasan por parametro. Nunca se inventan.

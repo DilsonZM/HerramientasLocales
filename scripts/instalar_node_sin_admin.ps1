@@ -244,6 +244,33 @@ if (Test-Path $npmCli) {
     } catch { }
 }
 
+# --- 5b. Quitar shims .ps1 de npm/npx ---------------------------------------
+# El ZIP oficial trae npm.ps1 y npx.ps1. PowerShell los prefiere sobre el .cmd,
+# pero USAN [Management.Automation.Language.Parser], que esta BLOQUEADO en
+# ConstrainedLanguage. Resultado:
+#
+#   npm : Cannot invoke method. Method invocation is supported only on core
+#         types in this language mode.
+#
+# Al eliminarlos, `npm` en PowerShell cae a la funcion de wt_env.ps1 (correcta).
+Write-Host "[5b/6] Quitando shims .ps1 de npm/npx (rompen ConstrainedLanguage)..."
+$shimsQuitados = 0
+foreach ($shim in @("npm.ps1", "npx.ps1", "corepack.ps1", "yarn.ps1", "pnpm.ps1")) {
+    $ruta = Join-Path $nodeDir $shim
+    if (Test-Path $ruta) {
+        try {
+            Remove-Item $ruta -Force -ErrorAction Stop
+            Write-Host ("      eliminado: {0}" -f $shim) -ForegroundColor DarkGray
+            $shimsQuitados++
+        } catch {
+            Write-Host ("      [!] no se pudo eliminar {0}" -f $shim) -ForegroundColor DarkYellow
+        }
+    }
+}
+if ($shimsQuitados -eq 0) {
+    Write-Host "      no habia shims que quitar" -ForegroundColor DarkGray
+}
+
 # --- 6. Registrar -----------------------------------------------------------
 Write-Host "[6/6] Registrando variables de entorno..."
 Registrar-Variables $nodeExe
