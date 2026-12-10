@@ -266,6 +266,7 @@ if ($modoValidar) {
     Write-Host "  SI ALGO FALLA" -ForegroundColor White
     Write-Host "  -------------" -ForegroundColor DarkGray
     Write-Host "      wt -Instalar     reinstala y reconfigura" -ForegroundColor Gray
+    Write-Host "      wt -Detener      para los procesos y borra %TEMP%\wt-*" -ForegroundColor Gray
     Write-Host "      wt-diagnostico   explica que pasa" -ForegroundColor Gray
     Write-Host ("      Documentacion : " + (Join-Path $env:USERPROFILE "NODE-EMPIEZA-AQUI.md")) -ForegroundColor DarkGray
     Write-Host ""
@@ -500,13 +501,14 @@ if (-not $SinResumen) {
     Write-Host "  SI ALGO FALLA" -ForegroundColor White
     Write-Host "    Reinstalar todo:             wt -Instalar -Forzar" -ForegroundColor DarkGray
     Write-Host "    Solo comprobar:              wt" -ForegroundColor DarkGray
+    Write-Host "    Liberar y borrar %TEMP%:     wt -Detener -Forzar" -ForegroundColor DarkGray
     Write-Host "    Documento de ayuda:" -ForegroundColor DarkGray
     Write-Host ("      " + $docPerfil) -ForegroundColor DarkGray
     Write-Host "    JSON para agentes:" -ForegroundColor DarkGray
     Write-Host ("      " + $beacon) -ForegroundColor DarkGray
     Write-Host ""
-    Write-Host "  NOTA: usa 'wtenv', no 'wt'." -ForegroundColor Yellow
-    Write-Host "  'wt' es Windows Terminal; si el perfil no cargo, abre una ventana." -ForegroundColor DarkGray
+    Write-Host "  NOTA: si 'wt' abre una ventana de Windows Terminal, el perfil no cargo." -ForegroundColor Yellow
+    Write-Host "  En ese caso usa 'wtenv' (nunca colisiona) o abre una terminal nueva." -ForegroundColor DarkGray
 
     Write-Host ""
     Write-Host "  PLAN B - A MANO POR LA GUI (tu puedes hacerlo)" -ForegroundColor White

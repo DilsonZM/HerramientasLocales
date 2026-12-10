@@ -204,6 +204,7 @@ function global:wt-diagnostico {
 
     Write-Host ""
     Write-Host "  Usa  wtenv  para arreglarlo todo." -ForegroundColor Yellow
+    Write-Host "  Usa  wt -Detener -Forzar  para liberar y borrar %TEMP%\wt-*." -ForegroundColor Yellow
     Write-Host ""
 }
 
