@@ -137,6 +137,10 @@ Eso sí instala y configura (PATH, variables, JSON, baliza, TLS).
 | `wt -Instalar -Forzar` | Reinstala aunque ya funcione | ~30 s |
 | `wt -Instalar -SinResumen` | Instalación silenciosa | ~10 s |
 | `wt -Instalar -NoGit` | Solo Node, no toca Git | ~8 s |
+| `wt -Detener -SoloVer` | **Solo lista** qué procesos bloquean `%TEMP%` | <1 s |
+| `wt -Detener` | **Para y borra** el entorno (pide confirmación) | ~2 s |
+| `wt -Detener -Forzar` | Para y borra sin preguntar | ~2 s |
+| `wt -Detener -NoBorrar` | Mata procesos, conserva las carpetas | ~1 s |
 | `wt-info` | Versión de Node | <1 s |
 | `wt-git-info` | Versión de Git y CA | <1 s |
 | `wt-diagnostico` | Diagnóstico detallado + colisiones | <1 s |
@@ -414,7 +418,55 @@ El instalador de Node es **idempotente**: si ya existe y funciona, no hace nada.
 
 ---
 
-## 📋 Reglas del proyecto (para agentes y colaboradores)
+## � Detener y liberar el entorno
+
+El caso típico: quieres borrar `%TEMP%\wt-git` o `%TEMP%\wt-node26` a mano y Windows
+responde:
+
+```
+Remove-Item : Access to the path 'git.exe' is denied.
+```
+
+...aunque ya hayas hecho `Get-Process git | Stop-Process`. La razón es que **hay
+procesos `git` que `Get-Process git` no lista** (VS Code, extensiones, tareas en
+segundo plano). `wt -Detener` los encuentra filtrando por **ruta del ejecutable**,
+no por nombre.
+
+```powershell
+wt -Detener -SoloVer     # solo LISTA los procesos bloqueantes
+wt -Detener              # pide confirmacion; luego mata y borra
+wt -Detener -Forzar      # sin preguntar
+wt -Detener -NoBorrar    # mata los procesos pero conserva las carpetas
+```
+
+**Funciona desde cualquier terminal**, incluso sin el perfil cargado:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "%USERPROFILE%\wt-detener.ps1" -Forzar
+```
+
+Desde `cmd.exe`:
+
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -File "%USERPROFILE%\wt-detener.ps1" -Forzar
+```
+
+El script hace tres pasos y los reporta:
+
+1. **Busca** procesos cuyo `Path` esté dentro de `%TEMP%\wt-node26` o `%TEMP%\wt-git`.
+2. **Detiene** esos procesos con `Stop-Process -Force`.
+3. **Borra** las carpetas; si falla, reintenta limpiando el atributo `Normal` y, si
+   aún falla, explica que VS Code tiene los ficheros abiertos y hay que cerrarlo.
+
+Después de detenerlo, para volver a tener Node y Git:
+
+```powershell
+wt -Instalar
+```
+
+---
+
+## �📋 Reglas del proyecto (para agentes y colaboradores)
 
 | ❌ NUNCA | ✅ SIEMPRE |
 |---|---|

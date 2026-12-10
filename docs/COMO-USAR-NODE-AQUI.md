@@ -149,8 +149,44 @@ verificación TLS y Node avisa en cada ejecución.
 | `Cannot find module '../lib/cli.js'` | npm incompleto → `wt -Instalar -Forzar` |
 | `SELF_SIGNED_CERT_IN_CHAIN` | `wt -Instalar` (reconfigura TLS) |
 | Todo desapareció | Alguien limpió `%TEMP%` → `wt -Instalar` |
+| `Access to the path 'git.exe' is denied` al borrar | Usa `wt -Detener -Forzar` |
 
 Se restaura solo en cada inicio de sesión (auto-reparación activa).
+
+---
+
+## 🛑 Liberar el entorno (parar y borrar)
+
+Si necesitas **detener** el entorno o **borrar** `%TEMP%\wt-node26` y
+`%TEMP%\wt-git` a mano, `Remove-Item` puede fallar con:
+
+```
+Remove-Item : Access to the path 'git.exe' is denied.
+```
+
+Eso pasa porque hay procesos `git`/`node` **invisibles** para
+`Get-Process git` (procesos de VS Code, extensiones, etc.) que mantienen
+los ficheros abiertos. `wt -Detener` los encuentra filtrando por **ruta**
+y los mata.
+
+```powershell
+wt -Detener -SoloVer     # solo LISTA quien bloquea (no toca nada)
+wt -Detener              # pide confirmacion, luego mata y borra
+wt -Detener -Forzar      # sin preguntar
+wt -Detener -NoBorrar    # mata procesos pero conserva las carpetas
+```
+
+Desde una terminal **sin el perfil cargado** (o desde `cmd.exe`):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "%USERPROFILE%\wt-detener.ps1" -Forzar
+```
+
+Después, para volver a tener Node y Git:
+
+```powershell
+wt -Instalar
+```
 
 ---
 

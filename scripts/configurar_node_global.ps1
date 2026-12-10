@@ -243,6 +243,23 @@ if (Test-Path $lanzadorOrigen) {
     Say "         [!] No se encontro wtenv.ps1" DarkYellow
 }
 
+# Copia wt-detener.ps1 a %USERPROFILE%: permite LIBERAR el entorno desde
+# cualquier terminal (cmd, PowerShell, otro usuario) cuando Remove-Item
+# falla con "Access to the path 'git.exe' is denied".
+$detenerOrigen = Join-Path $raiz "wt-detener.ps1"
+if (Test-Path $detenerOrigen) {
+    $detenerDestino = Join-Path $env:USERPROFILE "wt-detener.ps1"
+    try {
+        Copy-Item $detenerOrigen $detenerDestino -Force -ErrorAction Stop
+        Say "         $detenerDestino" DarkGray
+        Say "         Uso: powershell -ExecutionPolicy Bypass -File `"$detenerDestino`"" DarkGray
+    } catch {
+        Say "         [X] No se pudo copiar wt-detener.ps1: $($_.Exception.Message)" DarkYellow
+    }
+} else {
+    Say "         [!] No se encontro wt-detener.ps1" DarkYellow
+}
+
 # WT_PROYECTO: para que el lanzador sepa donde esta el proyecto
 & setx WT_PROYECTO "$raiz" > $null 2>&1
 Say "         WT_PROYECTO = $raiz" DarkGray

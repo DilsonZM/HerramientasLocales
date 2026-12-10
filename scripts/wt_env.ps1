@@ -107,6 +107,27 @@ Set-Alias -Name wt-setup -Value wt -Scope Global -Force
 Set-Alias -Name wtenv   -Value wt -Scope Global -Force
 Set-Alias -Name wt-node -Value wt -Scope Global -Force
 
+function global:wt-detener {
+    <#
+    .SYNOPSIS  Detiene y libera el entorno portable (node/git de %TEMP%).
+    .DESCRIPTION
+        Busca procesos con la ruta dentro de %TEMP%\wt-*, los detiene y borra
+        las carpetas. Util cuando "Access to the path 'git.exe' is denied".
+
+        Equivalente a:  wt -Detener
+    .EXAMPLE   wt-detener              pregunta antes de borrar
+    .EXAMPLE   wt-detener -Forzar      no pregunta
+    .EXAMPLE   wt-detener -SoloVer     solo lista lo que bloquea
+    .EXAMPLE   wt-detener -NoBorrar    detiene pero conserva las carpetas
+    #>
+    $det = Join-Path ${global:WtScripts} "wt_detener.ps1"
+    if (-not (Test-Path $det)) {
+        Write-Host "No se encontro wt_detener.ps1 en ${global:WtScripts}" -ForegroundColor Red
+        return
+    }
+    & powershell -ExecutionPolicy Bypass -File $det @args
+}
+
 function global:wt-ayuda {
     <# Muestra el README en consola. #>
     $md = Join-Path ${global:WtCarpeta} "docs\README.md"

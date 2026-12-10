@@ -30,6 +30,7 @@
 # ============================================================================
 #  MODO RAPIDO (por defecto): solo VALIDA y muestra el estado
 #  MODO INSTALAR (-Instalar): instala + configura lo que falte
+#  MODO DETENER  (-Detener):  mata procesos y libera %TEMP%\wt-*
 # ============================================================================
 
 param(
@@ -38,8 +39,28 @@ param(
     [switch]$SoloVerificar,
     [switch]$SinResumen,
     [switch]$Git,
-    [switch]$NoGit
+    [switch]$NoGit,
+    [switch]$Detener,
+    [switch]$SoloVer,
+    [switch]$NoBorrar
 )
+
+# ---------------------------------------------------------------------------
+# MODO DETENER: delega en wt_detener.ps1 y sale
+# ---------------------------------------------------------------------------
+if ($Detener) {
+    $detScript = if ($PSScriptRoot) { Join-Path $PSScriptRoot "wt_detener.ps1" } else { "wt_detener.ps1" }
+    if (-not (Test-Path $detScript)) {
+        Write-Host "No se encontro wt_detener.ps1 en $PSScriptRoot" -ForegroundColor Red
+        return
+    }
+    $argsDet = @()
+    if ($Forzar)   { $argsDet += "-Forzar" }
+    if ($SoloVer)  { $argsDet += "-SoloVer" }
+    if ($NoBorrar) { $argsDet += "-NoBorrar" }
+    & powershell -ExecutionPolicy Bypass -File $detScript @argsDet
+    return
+}
 
 # Por defecto: solo validar (rapido, no toca nada)
 # -SoloVerificar se mantiene por compatibilidad
