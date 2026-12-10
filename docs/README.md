@@ -88,13 +88,17 @@ HerramientasLocales/
 
 ## 🎛️ Comandos disponibles
 
-### ⚡ `wt` — validación rápida (lo que pediste)
+### ⚡ `wt` — valida y **se repara solo**
 
 ```powershell
 wt
 ```
 
-**Un comando. Un segundo. Nada se modifica.** Comprueba:
+**Un comando.** Hace dos cosas:
+
+1. **Comprueba** node/npm/Git/PATH/TLS/ayuda/auto.
+2. **Si falta algo, lo reconstruye automáticamente** descomprimiendo desde
+   `vendor\` (la data maestra). Sin flags, sin internet, sin pensar.
 
 ```
   Entorno portable
@@ -111,13 +115,39 @@ wt
   node --version   ·  npm --version  ·  git --version
 ```
 
-Si falta algo:
+Si `%TEMP%` está vacío (alguien lo limpió, se reinició el equipo…), `wt` lo
+detecta y reconstruye en la misma ejecución:
 
 ```
-  Node   FALTA
-  Git    OK    git version 2.56.1.windows.2
+  AUTO-REPARACION
+  ===============
+  Se detecto que falta:
+    - Node.js  (no hay node.exe en %TEMP%)
+    - Git      (no hay git.exe en %TEMP%)
+
+  Data maestra (de aqui se descomprime):
+    OK  node-v26.14.0-win-x64.zip  (39 MB)
+    OK  MinGit-2.56.1.2-64-bit.zip  (50 MB)
+
+  Destino: %TEMP% (es el UNICO sitio donde la GPO deja ejecutar)
+  Nada fuera de %TEMP% se modifica.
+
+  [1] Descomprimiendo Node desde vendor\
+  [2] Descomprimiendo Git desde vendor\
+  [3] Reconfigurando PATH, variables y baliza
+
+  REPARACION TERMINADA
   ...
-  FALTA ALGO  ->  wt -Instalar
+  TODO CORRECTO - puedes usar node y git
+```
+
+> 🛡️ **Nada fuera de `%TEMP%` se modifica.** `vendor\`, `scripts\`, `lib\`,
+> `docs\`, los lanzadores del perfil y tus proyectos quedan intactos.
+
+### Si quieres impedir la reparación
+
+```powershell
+wt -SoloVerificar     # solo comprueba, NO repara nada
 ```
 
 ### Instalar solo cuando hace falta
@@ -132,7 +162,8 @@ Eso sí instala y configura (PATH, variables, JSON, baliza, TLS).
 
 | Comando | Qué hace | Tiempo |
 |---|---|---|
-| **`wt`** | **Valida** node/npm/Git/PATH/TLS/ayuda/auto | **~2 s** |
+| **`wt`** | **Valida y repara solo** lo que falte desde `vendor\` | **~2 s / ~40 s** |
+| `wt -SoloVerificar` | Solo comprueba, nunca repara | ~2 s |
 | `wt -Instalar` | Instala y configura lo que falte | ~10 s |
 | `wt -Instalar -Forzar` | Reinstala aunque ya funcione | ~30 s |
 | `wt -Instalar -SinResumen` | Instalación silenciosa | ~10 s |

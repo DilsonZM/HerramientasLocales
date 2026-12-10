@@ -41,8 +41,49 @@ param(
 
 $ErrorActionPreference = "Continue"
 
+# ---------------------------------------------------------------------------
+# QUE SE BORRA Y QUE NO  (regla de oro)
+# ---------------------------------------------------------------------------
+#  BORRA  (todo dentro de %TEMP%, todo regenerable):
+#      %TEMP%\wt-node26     <- Node instalado
+#      %TEMP%\wt-git        <- Git instalado
+#
+#  NO TOCA  (nada fuera de %TEMP%):
+#      <repo>\vendor\*.zip  <- los ZIPs con los que se regenera todo
+#      <repo>\scripts\      <- los instaladores
+#      <repo>\lib\          <- wt_node.py, wt_cert.py, wt_browser.py
+#      <repo>\docs\         <- documentacion
+#      %USERPROFILE%\*.ps1  <- lanzadores (wtenv.ps1, wt-detener.ps1)
+#      %USERPROFILE%\*.md   <- balizas
+#      node-env.json, .node-beacon.json
+#      CUALQUIER proyecto del usuario
+#
+#  El codigo de abajo SOLO construye rutas con Join-Path $env:TEMP y valida
+#  que el destino este dentro de %TEMP% antes de borrar. Es imposible que
+#  alcance otra carpeta.
+# ---------------------------------------------------------------------------
+
 $nodeHome = Join-Path $env:TEMP "wt-node26"
 $gitHome  = Join-Path $env:TEMP "wt-git"
+
+function Test-DentroDeTemp {
+    <# Devuelve $true solo si la ruta esta realmente dentro de %TEMP%. #>
+    param([string]$Ruta)
+    if ([string]::IsNullOrWhiteSpace($Ruta)) { return $false }
+    $temp = $env:TEMP
+    if ([string]::IsNullOrWhiteSpace($temp)) { return $false }
+    try {
+        $r = [System.IO.Path]::GetFullPath($Ruta).TrimEnd('\') + '\'
+        $t = [System.IO.Path]::GetFullPath($temp).TrimEnd('\') + '\'
+        return $r.StartsWith($t, [System.StringComparison]::OrdinalIgnoreCase)
+    } catch {
+        # Fallback si Path::GetFullPath no esta disponible en este lenguaje
+        $r = $Ruta.TrimEnd('\') + '\'
+        $t = $temp.TrimEnd('\') + '\'
+        return $r.ToLower().StartsWith($t.ToLower())
+    }
+}
+
 $nodeExe  = Join-Path $nodeHome "node-v26.14.0-win-x64\node.exe"
 $gitExe   = Join-Path $gitHome  "MinGit\cmd\git.exe"
 
@@ -150,11 +191,42 @@ Say "[3/3] Borrando las carpetas..." Cyan
 
 $fallos = @()
 
+# ---------------------------------------------------------------------------
+# SALVAGUARDA: verificar que la data maestra (vendor\) esta intacta ANTES
+# de borrar. Si falta, se avisa: se podria borrar algo que ya no se puede
+# regenerar sin internet.
+# ---------------------------------------------------------------------------
+$raizProyecto = Split-Path -Parent $PSScriptRoot
+$vendorDir    = Join-Path $raizProyecto "vendor"
+$zipNode      = Join-Path $vendorDir "node-v26.14.0-win-x64.zip"
+$zipGit       = Join-Path $vendorDir "MinGit-2.56.1.2-64-bit.zip"
+
+$vendorOk = (Test-Path $zipNode) -and (Test-Path $zipGit)
+if (-not $vendorOk) {
+    Say "" 
+    Say "  [!] AVISO: falta la data maestra en vendor\." Yellow
+    if (-not (Test-Path $zipNode)) { Say "        falta: node-v26.14.0-win-x64.zip" Yellow }
+    if (-not (Test-Path $zipGit))  { Say "        falta: MinGit-2.56.1.2-64-bit.zip" Yellow }
+    Say "      Si borras ahora, la regeneracion necesitara internet." DarkGray
+    Say "      (Node ya tiene descarga de respaldo desde nodejs.org)" DarkGray
+    Say ""
+}
+
 foreach ($carpeta in @($gitHome, $nodeHome)) {
     if (-not (Test-Path $carpeta)) {
         Say ("      ya no existe: {0}" -f $carpeta) DarkGray
         continue
     }
+
+    # DOBLE COMPROBACION: solo se borra si esta DENTRO de %TEMP%.
+    # Si por cualquier motivo la ruta apuntara fuera, se aborta.
+    if (-not (Test-DentroDeTemp $carpeta)) {
+        Say ("      [X] ABORTADO: {0}" -f $carpeta) Red
+        Say "          No esta dentro de %TEMP%. No se borra nada fuera de ahi." Red
+        $fallos += $carpeta
+        continue
+    }
+
     try {
         Remove-Item $carpeta -Recurse -Force -ErrorAction Stop
         Say ("      borrado: {0}" -f $carpeta) Green

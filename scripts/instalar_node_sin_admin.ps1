@@ -49,6 +49,35 @@ if ([string]::IsNullOrWhiteSpace($DestinoBase)) {
 }
 $Marcador = Join-Path $DestinoBase "ACTIVE_NODE.txt"
 
+# ---------------------------------------------------------------------------
+# Descarga de respaldo (si falta el ZIP en vendor\)
+# ---------------------------------------------------------------------------
+# Igual que en instalar_git_sin_admin.ps1: si el ZIP offline no esta, se
+# descarga el oficial de nodejs.org. Asi 'wt -Instalar' funciona aunque
+# alguien borre vendor\ (o si se clona el repo sin los binarios).
+$nodeVersion    = "v26.14.0"
+$zipNombreNode  = "node-v26.14.0-win-x64.zip"
+$urlRemotaNode  = "https://nodejs.org/dist/$nodeVersion/$zipNombreNode"
+$zipTempNode    = Join-Path $env:TEMP $zipNombreNode
+
+function Descargar-NodeZip {
+    <# Intenta bajar el ZIP oficial. Devuelve la ruta o $null. #>
+    param([string]$Url, [string]$Destino)
+
+    try {
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+        Write-Host "      Descargando $Url"
+        Invoke-WebRequest -Uri $Url -OutFile $Destino -UseBasicParsing -TimeoutSec 300 -ErrorAction Stop
+        if ((Test-Path $Destino) -and ((Get-Item $Destino).Length -gt 10MB)) {
+            return $Destino
+        }
+        return $null
+    } catch {
+        Write-Host ("      [X] Fallo la descarga: " + $_.Exception.Message) -ForegroundColor Red
+        return $null
+    }
+}
+
 function Titulo($t) {
     Write-Host ""
     Write-Host "===============================================" -ForegroundColor Cyan
@@ -160,10 +189,25 @@ if ($actual -and -not $Force) {
 # --- 2. ZIP -----------------------------------------------------------------
 Write-Host "[2/6] Verificando el ZIP..."
 if (-not (Test-Path $ZipRuta)) {
-    Write-Host "[X] No se encontro el ZIP:" -ForegroundColor Red
-    Write-Host "    $ZipRuta"
-    Write-Host "    Usa: -ZipRuta 'C:\ruta\node-vX-win-x64.zip'"
-    return
+    Write-Host "      No hay ZIP offline en vendor\." -ForegroundColor DarkYellow
+    Write-Host "      Intentando descargar el oficial de nodejs.org..."
+    $descargado = Descargar-NodeZip -Url $urlRemotaNode -Destino $zipTempNode
+    if ($descargado) {
+        $ZipRuta = $descargado
+        $mbDesc = [int]((Get-Item $ZipRuta).Length / 1MB)
+        Write-Host ("      Descargado: {0} ({1} MB)" -f $ZipRuta, $mbDesc) -ForegroundColor Green
+    } else {
+        Write-Host "[X] No hay ZIP y la descarga fallo." -ForegroundColor Red
+        Write-Host "    Buscado en:" -ForegroundColor DarkGray
+        foreach ($c in $candidatosZip) { Write-Host ("      " + $c) -ForegroundColor DarkGray }
+        Write-Host "    Opciones:" -ForegroundColor White
+        Write-Host "      1. Conectate a la red corporativa y reintenta:  wt -Instalar" -ForegroundColor Gray
+        Write-Host "      2. Descarga el ZIP a mano desde:" -ForegroundColor Gray
+        Write-Host ("         " + $urlRemotaNode) -ForegroundColor DarkGray
+        Write-Host "         y dejalo en:  <repo>\vendor\node-v26.14.0-win-x64.zip" -ForegroundColor Gray
+        Write-Host "      3. O pasa la ruta:  -ZipRuta 'C:\ruta\node-v26.14.0-win-x64.zip'" -ForegroundColor Gray
+        return
+    }
 }
 Write-Host "      ZIP: $ZipRuta"
 

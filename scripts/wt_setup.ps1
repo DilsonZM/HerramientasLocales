@@ -127,9 +127,130 @@ function Get-NodeOperativo {
     return $null
 }
 
+function Get-GitOperativo {
+    <# Devuelve la ruta de git.exe si existe Y ejecuta, o $null. #>
+    $cand = @()
+    if ($env:GIT_EXE)     { $cand += $env:GIT_EXE }
+    if ($env:WT_GIT_HOME) { $cand += (Join-Path $env:WT_GIT_HOME "cmd\git.exe") }
+    if ($env:GIT_HOME)    { $cand += (Join-Path $env:GIT_HOME "cmd\git.exe") }
+    if ($env:TEMP) {
+        $cand += (Join-Path $env:TEMP "wt-git\MinGit\cmd\git.exe")
+        Get-ChildItem (Join-Path $env:TEMP "wt-git") -Directory -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending |
+            ForEach-Object { $cand += (Join-Path $_.FullName "cmd\git.exe") }
+    }
+    foreach ($c in $cand) {
+        if ([string]::IsNullOrWhiteSpace($c)) { continue }
+        if (-not (Test-Path $c)) { continue }
+        $v = & $c --version 2>$null
+        if ($LASTEXITCODE -eq 0 -and $v) { return $c }
+    }
+    return $null
+}
+
+# ---------------------------------------------------------------------------
+# AUTO-REPARACION: descomprime desde vendor\ lo que falte en %TEMP%
+# ---------------------------------------------------------------------------
+#  La "data maestra" son los ZIP de vendor\. Si %TEMP% esta vacio (alguien lo
+#  limpio, se reinicio el equipo, etc.) se vuelve a extraer de ahi.
+#  No hace falta internet ni escribir nada.
+# ---------------------------------------------------------------------------
+function Invoke-ReparacionAutomatica {
+    param(
+        [bool]$FaltaNode,
+        [bool]$FaltaGit
+    )
+
+    Titulo "AUTO-REPARACION"
+
+    Write-Host "  Se detecto que falta:" -ForegroundColor Yellow
+    if ($FaltaNode) { Write-Host "    - Node.js  (no hay node.exe en %TEMP%)" -ForegroundColor Yellow }
+    if ($FaltaGit)  { Write-Host "    - Git      (no hay git.exe en %TEMP%)" -ForegroundColor Yellow }
+
+    Write-Host ""
+    Write-Host "  Data maestra (de aqui se descomprime):" -ForegroundColor White
+    $hayVendor = $false
+    foreach ($z in @("node-v26.14.0-win-x64.zip", "MinGit-2.56.1.2-64-bit.zip")) {
+        $ruta = Join-Path $vendor $z
+        if (Test-Path $ruta) {
+            $mb = [int]((Get-Item $ruta).Length / 1MB)
+            Write-Host ("    OK  {0}  ({1} MB)" -f $z, $mb) -ForegroundColor Green
+            $hayVendor = $true
+        } else {
+            Write-Host ("    --  {0}  (no esta)" -f $z) -ForegroundColor DarkYellow
+        }
+    }
+    if (-not $hayVendor) {
+        Write-Host ""
+        Write-Host "  [!] vendor\ esta vacio: habra que descargar de internet." -ForegroundColor DarkYellow
+    }
+
+    Write-Host ""
+    Write-Host "  Destino: %TEMP% (es el UNICO sitio donde la GPO deja ejecutar)" -ForegroundColor DarkGray
+    Write-Host "  Nada fuera de %TEMP% se modifica." -ForegroundColor DarkGray
+    Write-Host ""
+
+    if ($FaltaNode) {
+        Paso 1 "Descomprimiendo Node desde vendor\"
+        $inst = Join-Path $scripts "instalar_node_sin_admin.ps1"
+        if (Test-Path $inst) {
+            & powershell -ExecutionPolicy Bypass -File $inst
+        } else {
+            Fallo "No existe instalar_node_sin_admin.ps1"
+        }
+    }
+
+    if ($FaltaGit -and $incluirGit) {
+        Paso 2 "Descomprimiendo Git desde vendor\"
+        $instG = Join-Path $scripts "instalar_git_sin_admin.ps1"
+        if (Test-Path $instG) {
+            & powershell -ExecutionPolicy Bypass -File $instG
+        } else {
+            Fallo "No existe instalar_git_sin_admin.ps1"
+        }
+    } elseif ($FaltaGit -and -not $incluirGit) {
+        Aviso "Git falta pero se pidio -NoGit: no se instala"
+    }
+
+    # Siempre reconfigurar: PATH, variables, JSON y baliza.
+    Paso 3 "Reconfigurando PATH, variables y baliza"
+    $config = Join-Path $scripts "configurar_node_global.ps1"
+    if (Test-Path $config) {
+        & powershell -ExecutionPolicy Bypass -File $config -Quiet
+        Ok "Configuracion aplicada"
+    } else {
+        Fallo "No existe configurar_node_global.ps1"
+    }
+
+    Write-Host ""
+    Write-Host ("=" * 64) -ForegroundColor Green
+    Write-Host " REPARACION TERMINADA" -ForegroundColor Green
+    Write-Host ("=" * 64) -ForegroundColor Green
+    Write-Host ""
+}
+
 Titulo "WorkTrack - entorno portable"
 
 $nodeExe = Get-NodeOperativo
+$gitExeD = Get-GitOperativo
+
+# ---------------------------------------------------------------------------
+# AUTO-REPARACION EN EL MODO POR DEFECTO
+# ---------------------------------------------------------------------------
+# Si falta Node o Git, `wt` se arregla solo: descomprime desde vendor\.
+# No hay que recordar ningun flag. -SoloVerificar lo impide.
+# ---------------------------------------------------------------------------
+if ($modoValidar -and -not $SoloVerificar) {
+    $faltaNode = -not $nodeExe
+    $faltaGit  = (-not $gitExeD) -and $incluirGit
+
+    if ($faltaNode -or $faltaGit) {
+        Invoke-ReparacionAutomatica -FaltaNode $faltaNode -FaltaGit $faltaGit
+        # Re-detectar tras reparar
+        $nodeExe  = Get-NodeOperativo
+        $gitExeD  = Get-GitOperativo
+    }
+}
 
 # ---------------------------------------------------------------------------
 # MODO VALIDAR: no instala nada, solo informa
@@ -158,15 +279,7 @@ if ($modoValidar) {
     }
 
     # Git
-    $gitExeVal = $null
-    $candGit = @()
-    if ($env:GIT_EXE)     { $candGit += $env:GIT_EXE }
-    if ($env:WT_GIT_HOME) { $candGit += (Join-Path $env:WT_GIT_HOME "cmd\git.exe") }
-    if ($env:TEMP)        { $candGit += (Join-Path $env:TEMP "wt-git\MinGit\cmd\git.exe") }
-    foreach ($c in $candGit) {
-        if ([string]::IsNullOrWhiteSpace($c)) { continue }
-        if ((Test-Path $c) -and -not $gitExeVal) { $gitExeVal = $c }
-    }
+    $gitExeVal = $gitExeD
     if ($gitExeVal) {
         $vGit = & $gitExeVal --version 2>$null
         if ($vGit) { Ok ("Git   " + $vGit); Dato $gitExeVal }
@@ -210,7 +323,7 @@ if ($modoValidar) {
 
     # Veredicto
     Write-Host ""
-    $todoOk = $nodeExe -and $gitExeVal
+    $todoOk = $nodeExe -and $gitExeD
     if ($todoOk) {
         Write-Host ("=" * 64) -ForegroundColor Green
         Write-Host " TODO CORRECTO - puedes usar node y git" -ForegroundColor Green

@@ -25,14 +25,38 @@ la ejecución de esos binarios en cualquier otra ruta.
 wt
 ```
 
-Tarda 2 segundos y **no modifica nada**. Muestra:
+Tarda 2 segundos. Muestra:
 
 - Node, npm, Git con sus versiones
 - PATH del usuario
 - TLS (proxy Netskope)
 - Documentación y auto-reparación
 
-Si dice `FALTA ALGO` → `wt -Instalar`
+**Y si falta algo, lo reconstruye solo.** Descomprime desde `vendor\` (la data
+maestra) en la misma ejecución. No hay que pasar ningún flag:
+
+```
+  AUTO-REPARACION
+  Se detecto que falta:
+    - Git      (no hay git.exe en %TEMP%)
+
+  Data maestra (de aqui se descomprime):
+    OK  node-v26.14.0-win-x64.zip  (39 MB)
+    OK  MinGit-2.56.1.2-64-bit.zip  (50 MB)
+
+  [2] Descomprimiendo Git desde vendor\
+  REPARACION TERMINADA
+  TODO CORRECTO - puedes usar node y git
+```
+
+> 🛡️ **Solo toca `%TEMP%`.** `vendor\`, `scripts\`, `lib\`, `docs\` y tus
+> proyectos no se modifican nunca.
+
+Si quieres **solo comprobar sin reparar**:
+
+```powershell
+wt -SoloVerificar
+```
 
 ---
 
