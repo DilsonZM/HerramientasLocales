@@ -370,24 +370,9 @@ $prueba = & $nodeExe -e "console.log('node-ok-'+process.version)" 2>&1
 if ($prueba -match "node-ok-") { Ok ("Ejecucion real: " + $prueba) }
 else { Fallo ("Ejecucion real fallo: " + $prueba) }
 
-# CAPA 6 - Git (si esta disponible)
-$gitDetectado = $null
-$candGit = @()
-if ($env:GIT_EXE)     { $candGit += $env:GIT_EXE }
-if ($env:WT_GIT_HOME) { $candGit += (Join-Path $env:WT_GIT_HOME "cmd\git.exe") }
-if ($env:TEMP)        { $candGit += (Join-Path $env:TEMP "wt-git\MinGit\cmd\git.exe") }
-
-foreach ($c in $candGit) {
-    if ([string]::IsNullOrWhiteSpace($c)) { continue }
-    if (Test-Path $c) { $gitDetectado = $c; break }
-}
-if ($gitDetectado) {
-    $gv = & $gitDetectado --version 2>$null
-    if ($gv) { Ok ("CAPA 6  Git -> " + $gv) }
-    else { Aviso "CAPA 6  git.exe presente pero no ejecuta" }
-} else {
-    Aviso "CAPA 6  Git no instalado (ejecuta: wt)"
-}
+# NOTA: CAPA 6 (Git) se comprueba DESPUES del paso [4], porque ese paso es
+# el que instala Git. Comprobarlo antes daba falsos negativos cuando el
+# git.exe viejo estaba bloqueado por un proceso.
 
 # ---------------------------------------------------------------------------
 # GIT portable (incluido por defecto; -NoGit lo salta)
@@ -427,6 +412,16 @@ if ($incluirGit) {
             else { Fallo "Git no quedo operativo" }
         } else { Fallo "No existe instalar_git_sin_admin.ps1" }
     }
+
+    # CAPA 6 - Git (se comprueba aqui, DESPUES de intentar instalarlo)
+    $gitDetectado = Get-GitOperativo
+    if ($gitDetectado) {
+        $gv = & $gitDetectado --version 2>$null
+        if ($gv) { Ok ("CAPA 6  Git -> " + $gv) }
+        else     { Aviso "CAPA 6  git.exe presente pero no ejecuta" }
+    } else {
+        Aviso "CAPA 6  Git no instalado (ejecuta: wt -Instalar)"
+    }
 }
 
 # ---------------------------------------------------------------------------
@@ -456,7 +451,7 @@ if (-not $SinResumen) {
     Write-Host ""
     Write-Host "  COMO USAR NODE" -ForegroundColor White
     Write-Host "    Terminal PowerShell nueva:   node --version" -ForegroundColor DarkGray
-    Write-Host "    npm / npx:                   npm install express" -ForegroundColor DarkGray
+    Write-Host "    npm / npx:                   node `"`$env:WT_NPM_CLI`" install express" -ForegroundColor DarkGray
     Write-Host "    Desde Python:                from wt_node import run_node, run_npm" -ForegroundColor DarkGray
     Write-Host "    Ver estado:                  wt-info" -ForegroundColor DarkGray
 
@@ -478,12 +473,12 @@ if (-not $SinResumen) {
     Write-Host "    Ya resuelto con:  NODE_OPTIONS = --use-system-ca" -ForegroundColor Green
     Write-Host "    Si hiciera falta la alternativa:" -ForegroundColor DarkGray
     Write-Host "      python -m wt_cert" -ForegroundColor DarkGray
-    Write-Host "      \$env:NODE_EXTRA_CA_CERTS = \"\$env:TEMP\\wt-node26\\corp-ca.pem\"" -ForegroundColor DarkGray
+    Write-Host '      $env:NODE_EXTRA_CA_CERTS = "$env:TEMP\wt-node26\corp-ca.pem"' -ForegroundColor DarkGray
 
     Write-Host ""
     Write-Host "  SI ALGO FALLA" -ForegroundColor White
-    Write-Host "    Reinstalar todo:             wtenv -Forzar" -ForegroundColor DarkGray
-    Write-Host "    Solo comprobar:              wtenv -SoloVerificar" -ForegroundColor DarkGray
+    Write-Host "    Reinstalar todo:             wt -Instalar -Forzar" -ForegroundColor DarkGray
+    Write-Host "    Solo comprobar:              wt" -ForegroundColor DarkGray
     Write-Host "    Documento de ayuda:" -ForegroundColor DarkGray
     Write-Host ("      " + $docPerfil) -ForegroundColor DarkGray
     Write-Host "    JSON para agentes:" -ForegroundColor DarkGray
