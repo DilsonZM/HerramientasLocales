@@ -161,6 +161,40 @@ Si el instalador no tiene internet, hay un ZIP offline en la carpeta del proyect
 
 ---
 
+## 5.b Detener y liberar el entorno (`wt -Detener`)
+
+Sirve cuando quieres **borrar** `%TEMP%\wt-node26` o `%TEMP%\wt-git` y Windows
+responde:
+
+```
+Remove-Item : Access to the path 'git.exe' is denied.
+```
+
+...aunque ya hayas hecho `Get-Process git | Stop-Process`. **Hay procesos `git`
+que `Get-Process git` no lista** (los abre VS Code y sus extensiones). El comando
+los busca por **ruta del ejecutable**, no por nombre.
+
+```powershell
+wt -Detener -SoloVer     # solo LISTA quien bloquea
+wt -Detener              # pide confirmacion, mata y borra
+wt -Detener -Forzar      # sin preguntar
+wt -Detener -NoBorrar    # mata procesos, conserva las carpetas
+```
+
+Funciona **desde cualquier terminal**, incluso sin el perfil cargado:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "%USERPROFILE%\wt-detener.ps1" -Forzar
+```
+
+Para volver a tener Node y Git despues:
+
+```powershell
+wt -Instalar
+```
+
+---
+
 ## 6. Verificar que todo esta bien
 
 ```powershell
@@ -342,7 +376,9 @@ En **Variables de usuario de <usuario>**:
 | `wt_baliza.ps1` | Reescribe la baliza sin necesitar Node |
 | `wt_node.py` | Descubrimiento + ejecucion desde Python |
 | `wt_cert.py` | Exporta la CA de Netskope a un PEM (`python -m wt_cert`) |
-| `wt_env.ps1` | Funciones `node` / `npm` / `npx` / `wt` / `wt-info` |
+| `wt_env.ps1` | Funciones `node` / `npm` / `npx` / `wt` / `wt-detener` |
+| `wt_detener.ps1` | **Para y libera** el entorno (mata procesos, borra `%TEMP%\wt-*`) |
+| `wt-detener.ps1` | Lanzador universal: funciona desde `cmd.exe` sin el perfil |
 | `wt_browser.py` | Playwright usando Edge del sistema |
 | `pruebas_worktrack.py` | 6 pruebas de humo |
 | `verificar_pdf.py` | Verificador de PDFs |

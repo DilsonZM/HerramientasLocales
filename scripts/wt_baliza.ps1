@@ -231,6 +231,8 @@ $beacon = [ordered]@{
     proyecto          = $raiz
     comando_validar   = "wt"
     comando_instalar  = "wt -Instalar"
+    comando_detener   = "wt -Detener"
+    detener_universal = if ($perfil) { "powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $perfil 'wt-detener.ps1')`" -Forzar" } else { $null }
     reinstalar        = @(
         "powershell -ExecutionPolicy Bypass -File `"$(Join-Path $raiz 'scripts\instalar_node_sin_admin.ps1')`"",
         "powershell -ExecutionPolicy Bypass -File `"$(Join-Path $raiz 'scripts\configurar_node_global.ps1')`""
@@ -243,6 +245,7 @@ $beacon = [ordered]@{
         npm_python      = "from wt_node import run_npm; run_npm(['install','<paquete>'])"
         git_nativo      = "git status / git add -A / git commit -m 'x' / git push"
         verificar       = "wt"
+        detener         = "wt -Detener -Forzar   # libera procesos y borra %TEMP%\wt-*"
     }
     prohibido = @(
         "npm.cmd / npx.cmd  -> no existen (GPO bloquea .cmd en todas las rutas)"
@@ -285,15 +288,17 @@ if (-not $Quiet) {
     Write-Host " BALIZA PUBLICADA" -ForegroundColor Cyan
     Write-Host "===============================================" -ForegroundColor Cyan
     Write-Host ""
-    Write-Host "  Un agente que no encuentre node puede leer:" Yellow
-    if ($perfil) { Write-Host ("    {0}\NODE-EMPIEZA-AQUI.md" -f $perfil) White }
-    Write-Host ("    {0}\NODE-EMPIEZA-AQUI.md" -f $aqui) White
+    Write-Host "  Un agente que no encuentre node puede leer:" -ForegroundColor Yellow
+    foreach ($e in $escritos) { Write-Host ("    {0}" -f $e) -ForegroundColor White }
+    if ($escritos.Count -eq 0) {
+        Write-Host "    [!] No se pudo escribir ningun documento" -ForegroundColor Red
+    }
     Write-Host ""
     if ($nodeExe) {
-        Write-Host "  node.exe : $nodeExe" Green
+        Write-Host "  node.exe : $nodeExe" -ForegroundColor Green
     } else {
-        Write-Host "  [!] node.exe NO encontrado. Ejecuta instalar_node_sin_admin.ps1" Red
+        Write-Host "  [!] node.exe NO encontrado. Ejecuta instalar_node_sin_admin.ps1" -ForegroundColor Red
     }
-    Write-Host ("  Fuente   : {0}" -f $fuente) DarkGray
+    Write-Host ("  Fuente   : {0}" -f $fuente) -ForegroundColor DarkGray
     Write-Host ""
 }
