@@ -72,7 +72,10 @@ function Configurar-TLS {
     Say ""
     Say "[5b] Configurando TLS para el proxy corporativo"
 
-    $pemCa = Join-Path $env:TEMP "wt-node26\corp-ca.pem"
+    # El PEM vive en wt-git\, NO en wt-node26\: asi Git es autonomo y no
+    # depende de que Node este instalado. Node usa --use-system-ca y no
+    # necesita este archivo.
+    $pemCa = Join-Path $env:TEMP "wt-git\corp-ca.pem"
     if (-not (Test-Path $pemCa)) {
         $pyCandidatos = @(
             "C:\Users\$env:USERNAME\AppData\Local\Programs\Python\Python315\python.exe",
@@ -187,15 +190,70 @@ if (Test-Path $gitHome) {
 }
 
 New-Item -ItemType Directory -Path $gitHome -Force | Out-Null
-try {
-    Expand-Archive -Path $zip -DestinationPath $gitHome -Force -ErrorAction Stop
-} catch {
-    Say "    [X] Fallo al extraer: $($_.Exception.Message)" Red
+
+# Extraccion con Python (zipfile) para evitar el fallo silencioso de
+# Expand-Archive en PowerShell 5.1, que dejaba MinGit incompleto (faltaba
+# git-remote-https.exe y git no podia hablar HTTPS). Si no hay Python,
+# se cae a Expand-Archive como respaldo.
+function Extraer-ZipMinGit {
+    param([string]$Zip, [string]$Destino)
+
+    $py = $null
+    foreach ($c in @(
+        "C:\Users\$env:USERNAME\AppData\Local\Programs\Python\Python315\python.exe",
+        "python",
+        "py"
+    )) {
+        if ($c -eq "python" -or $c -eq "py") { $py = $c; break }
+        if (Test-Path $c) { $py = $c; break }
+    }
+    if ($py) {
+        $script = @"
+import zipfile, os, sys
+z = zipfile.ZipFile(r'$Zip')
+dst = r'$Destino'
+os.makedirs(dst, exist_ok=True)
+ok = 0
+for info in z.infolist():
+    if info.is_dir():
+        continue
+    target = os.path.join(dst, info.filename.replace('/', os.sep))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with z.open(info) as src, open(target, 'wb') as out:
+        out.write(src.read())
+    ok += 1
+print('EXTRAIDOS', ok)
+"@
+        $res = & $py -c $script 2>&1
+        if ($LASTEXITCODE -eq 0 -and ($res -join "`n") -match 'EXTRAIDOS') {
+            Say "    OK  extraido con Python ($($res[$res.Count - 1]))" Green
+            return $true
+        }
+        Say "    [!] Python fallo al extraer: $($res -join ' | ')" DarkYellow
+    }
+
+    try {
+        Expand-Archive -Path $Zip -DestinationPath $Destino -Force -ErrorAction Stop
+        return $true
+    } catch {
+        Say "    [X] Fallo al extraer: $($_.Exception.Message)" Red
+        return $false
+    }
+}
+
+if (-not (Extraer-ZipMinGit -Zip $zip -Destino $gitHome)) {
+    Say "    [X] No se pudo extraer MinGit." Red
     return
 }
 
+# Validar files criticos (git-remote-https es el que faltaba antes)
+$gitRemoteHttps = Join-Path $gitHome "ucrt64\bin\git-remote-https.exe"
 if (-not (Test-Path $gitExe)) {
     Say "    [X] No se encontro git.exe tras extraer." Red
+    return
+}
+if (-not (Test-Path $gitRemoteHttps)) {
+    Say "    [X] Extraccion incompleta: falta git-remote-https.exe" Red
     return
 }
 

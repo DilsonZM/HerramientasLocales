@@ -150,6 +150,8 @@ if ($faltanEnPath.Count -gt 0) {
 # ---------------------------------------------------------------------------
 # 5. Baliza y lanzador
 # ---------------------------------------------------------------------------
+# La baliza es para agentes que no encuentran node. Se regenera sola cuando
+# hay Node instalado. NO es critica: si falta, no pasa nada grave.
 $baliza = Join-Path $env:USERPROFILE "NODE-EMPIEZA-AQUI.md"
 $lanzador = Join-Path $env:USERPROFILE "wtenv.ps1"
 if ((Test-Path $baliza) -and (Test-Path $lanzador)) {

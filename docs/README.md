@@ -1,9 +1,12 @@
 # WorkTrack · Herramientas portables para Windows con GPO restrictiva
 
-> **Node.js + Git + Playwright sin permisos de administrador**, en un equipo donde la
+> **Node.js + Git sin permisos de administrador**, en un equipo donde la
 > política de grupo bloquea los ejecutables fuera de `%TEMP%`.
 >
 > **Estado:** ✅ funcionando y verificado (Node v26.14.0 · Git 2.56.1 · npm 11.21.3)
+>
+> **Alcance:** el entorno tiene **solo Node + Git**. Si falta alguno, `wt` lo
+> reinstala solo desde `vendor\`.
 
 ---
 
@@ -54,9 +57,12 @@ HerramientasLocales/
 ├── scripts/                            ← todos los .ps1 ejecutables
 │   ├── wt_env.ps1                     ★ define node/npm/npx/git/wtenv
 │   ├── wt_setup.ps1                   ★ disparador único
+│   ├── wt_detener.ps1                 ★ libera procesos y borra %TEMP%\wt-*
 │   ├── wtenv.ps1                      lanzador para terminales sin perfil
 │   ├── instalar_node_sin_admin.ps1    instala Node portable
 │   ├── instalar_git_sin_admin.ps1     instala Git portable (MinGit)
+│   ├── instalar_autoreparacion.ps1    registra la auto-reparación al inicio
+│   ├── verificar_entorno.ps1          comprueba y repara (auto-reparación)
 │   ├── configurar_node_global.ps1     PATH + variables + JSON + baliza
 │   ├── wt_baliza.ps1                  publica el documento de ayuda
 │   ├── subir_release.ps1              sube los ZIPs a GitHub Releases
@@ -64,8 +70,7 @@ HerramientasLocales/
 │
 ├── lib/                                ← módulos Python importables
 │   ├── wt_node.py                     descubrimiento + ejecución de Node
-│   ├── wt_cert.py                     exporta la CA del proxy corporativo
-│   └── wt_browser.py                  Playwright con Edge del sistema
+│   └── wt_cert.py                     exporta la CA del proxy corporativo
 │
 ├── tests/                              ← pruebas
 │   └── pruebas_worktrack.py           6 pruebas de humo (pytest)

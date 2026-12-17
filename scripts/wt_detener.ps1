@@ -213,6 +213,7 @@ if (-not $vendorOk) {
 }
 
 foreach ($carpeta in @($gitHome, $nodeHome)) {
+    if ([string]::IsNullOrWhiteSpace($carpeta)) { continue }
     if (-not (Test-Path $carpeta)) {
         Say ("      ya no existe: {0}" -f $carpeta) DarkGray
         continue

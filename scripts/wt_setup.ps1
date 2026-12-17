@@ -149,6 +149,12 @@ function Get-GitOperativo {
 }
 
 # ---------------------------------------------------------------------------
+# 0b. Deteccion de componentes
+# ---------------------------------------------------------------------------
+# El entorno tiene SOLO Node + Git. Lo que se dio de baja no se comprueba
+# ni se reinstala.
+
+# ---------------------------------------------------------------------------
 # AUTO-REPARACION: descomprime desde vendor\ lo que falte en %TEMP%
 # ---------------------------------------------------------------------------
 #  La "data maestra" son los ZIP de vendor\. Si %TEMP% esta vacio (alguien lo
@@ -288,6 +294,8 @@ if ($modoValidar) {
         Fallo "Git   NO instalado"
         Dato "Para instalarlo:  wt -Instalar"
     }
+
+    # (los componentes dados de baja no se comprueban)
 
     # PATH
     $pReg = (Get-ItemProperty 'HKCU:\Environment' -Name Path -ErrorAction SilentlyContinue).Path
@@ -557,6 +565,8 @@ if ($incluirGit) {
     } else {
         Aviso "CAPA 6  Git no instalado (ejecuta: wt -Instalar)"
     }
+
+    # (CAPA 7 eliminada: el entorno tiene SOLO Node + Git)
 }
 
 # ---------------------------------------------------------------------------

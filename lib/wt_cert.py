@@ -15,7 +15,7 @@ SOLUCIONES, de mejor a peor
 2. NODE_EXTRA_CA_CERTS=<archivo.pem> <-- alternativa si (1) no bastara.
 
 Este modulo genera el archivo PEM del punto 2 y lo guarda en:
-    %TEMP%\\wt-node26\\corp-ca.pem
+    %TEMP%\\wt-git\\corp-ca.pem
 
 Uso desde Python:
     from wt_cert import exportar_ca, configurar
@@ -66,7 +66,10 @@ def listar_ca() -> list[str]:
 
 
 # Destino del PEM
-_RAIZ = _TEMP / "wt-node26"
+# Vive en wt-git\, NO en wt-node26\: el PEM lo necesita GIT (para el proxy
+# Netskope). Node ya usa --use-system-ca y no lo requiere. Asi Git es
+# autonomo: no depende de que Node este instalado.
+_RAIZ = _TEMP / "wt-git"
 RUTA_PEM = _RAIZ / "corp-ca.pem"
 
 

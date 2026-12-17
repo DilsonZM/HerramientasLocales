@@ -62,7 +62,7 @@ desktop.ini
 *.bak
 
 # --- Configuracion de VS Code (personal) ------------------------------------
-.vscode/settings.json
+.vscode/
 *.code-workspace.data
 
 # --- Excepciones: SI queremos versionar estos ------------------------------

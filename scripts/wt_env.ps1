@@ -1,14 +1,18 @@
 ﻿# ============================================================================
-#  WorkTrack - node / npm / npx en PowerShell  (sin admin)
+#  WorkTrack - Node / npm / npx / Git en PowerShell  (sin admin)
 # ----------------------------------------------------------------------------
 #  Se carga automaticamente en cada sesion de PowerShell (desde el perfil).
 #
-#  Este archivo NO instala nada. Solo expone funciones que saben donde esta
-#  Node y como invocar npm/npx, porque los .cmd estan bloqueados por GPO.
+#  Este archivo NO instala nada. Solo expone funciones que saben donde estan
+#  Node y Git, y como invocarlos, porque los .cmd estan bloqueados por GPO.
 #
-#  Descubrimiento del entorno (4 capas, ver configurar_node_global.ps1):
-#    1. PATH de usuario       -> node ya esta en el PATH
-#    2. Variables de entorno  -> WT_NODE_HOME, PLAYWRIGHT_NODEJS_PATH
+#  COMPONENTES:
+#    - Node.js portable  -> %TEMP%\wt-node26\node-v26.14.0-win-x64\
+#    - Git portable      -> %TEMP%\wt-git\MinGit\
+#
+#  Descubrimiento del entorno (ver configurar_node_global.ps1):
+#    1. PATH de usuario       -> node y git ya estan en el PATH
+#    2. Variables de entorno  -> WT_NODE_HOME, NODE_HOME, ...
 #    3. node-env.json         -> descriptor con todas las rutas
 #    4. wt_node.py            -> modulo Python
 # ============================================================================
@@ -20,9 +24,7 @@
 # CurrentUserCurrentHost (Microsoft.PowerShell_profile.ps1 o VSCode_profile.ps1).
 # Si ambos hacen dot-source de este archivo, se ejecuta 2 veces y los avisos
 # salen duplicados. Este guard lo evita.
-if ($global:WtEnvCargado) {
-    return
-}
+if ($global:WtEnvCargado) { return }
 $global:WtEnvCargado = $true
 
 function Get-WtNodeHome {
@@ -35,7 +37,6 @@ function Get-WtNodeHome {
 
     if ($env:TEMP) {
         $candidatos += (Join-Path $env:TEMP "wt-node26\node-v26.14.0-win-x64")
-        $candidatos += (Join-Path $env:TEMP "wt-node-global\node-v26.14.0-win-x64")
         if (Test-Path (Join-Path $env:TEMP "wt-node26")) {
             Get-ChildItem (Join-Path $env:TEMP "wt-node26") -Directory -ErrorAction SilentlyContinue |
                 Sort-Object LastWriteTime -Descending |
@@ -59,10 +60,8 @@ function Get-WtNodeHome {
 ${global:WtNodeHome} = Get-WtNodeHome
 
 # ---------------------------------------------------------------------------
-# DISPARADOR UNICO (se define ANTES de saber si Node existe:
-# si Node falta, es justo cuando mas falta hace poder ejecutar `wt`)
+# Rutas del proyecto
 # ---------------------------------------------------------------------------
-# Este archivo vive en <proyecto>\scripts\, asi que la raiz es el padre.
 ${global:WtScripts} = $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace(${global:WtScripts})) {
     ${global:WtScripts} = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -72,19 +71,25 @@ if ([string]::IsNullOrWhiteSpace(${global:WtCarpeta})) { ${global:WtCarpeta} = $
 
 ${global:WtSetupPs1} = Join-Path ${global:WtScripts} "wt_setup.ps1"
 
+# ---------------------------------------------------------------------------
+# DISPARADOR UNICO (se define ANTES de saber si Node existe:
+# si Node falta, es justo cuando mas falta hace poder ejecutar `wt`)
+# ---------------------------------------------------------------------------
 function global:wt {
     <#
     .SYNOPSIS  Valida el entorno portable. Con -Instalar, lo instala y configura.
     .DESCRIPTION
-        Por defecto SOLO VALIDA (rapido, no modifica nada):
-            node, npm, Git, PATH, TLS, ayuda y auto-reparacion.
+        Por defecto VALIDA y, si falta algo, lo RECONSTRUYE SOLO desde vendor\
+        (Node + Git). No hay que pasar ningun flag.
 
-        Con -Instalar hace el trabajo pesado: instala lo que falte y
-        reconfigura PATH, variables, JSON y baliza.
-    .EXAMPLE   wt                  valida (por defecto)
+        -Instalar      instala y configura explicitamente (reaplica las capas).
+        -SoloVerificar solo comprueba, nunca repara.
+        -Detener       libera procesos y borra %TEMP%\wt-*.
+    .EXAMPLE   wt                  valida y repara si hace falta
     .EXAMPLE   wt -Instalar        instala y configura lo que falte
     .EXAMPLE   wt -Instalar -Forzar   reinstala aunque ya funcione
-    .EXAMPLE   wt -SinResumen      instalacion silenciosa
+    .EXAMPLE   wt -SoloVerificar   solo comprueba, nunca repara
+    .EXAMPLE   wt -Detener -Forzar   borra %TEMP%\wt-*
     #>
     if (-not (Test-Path ${global:WtSetupPs1})) {
         Write-Host "No se encontro wt_setup.ps1 en ${global:WtScripts}" -ForegroundColor Red
@@ -92,8 +97,6 @@ function global:wt {
     }
     & powershell -ExecutionPolicy Bypass -File ${global:WtSetupPs1} @args
 }
-
-Set-Alias -Name wt-setup -Value wt -Scope Global -Force
 
 # ---------------------------------------------------------------------------
 # ALIAS SIN COLISION
@@ -104,6 +107,7 @@ Set-Alias -Name wt-setup -Value wt -Scope Global -Force
 # en lugar de ejecutar nuestro script. Eso confunde mucho.
 #
 # Solucion: alias con nombres que NO colisionan con nada del sistema.
+Set-Alias -Name wt-setup -Value wt -Scope Global -Force
 Set-Alias -Name wtenv   -Value wt -Scope Global -Force
 Set-Alias -Name wt-node -Value wt -Scope Global -Force
 
@@ -179,14 +183,14 @@ function global:wt-diagnostico {
         Write-Host ("  node        : " + (& ${global:WtNodeExe} --version 2>&1) + "  OK") -ForegroundColor Green
         Write-Host ("  npm         : " + (& ${global:WtNodeExe} ${global:WtNpmCli} --version 2>&1) + "  OK") -ForegroundColor Green
     } else {
-        Write-Host "  node        : NO encontrado  ->  wtenv" -ForegroundColor Red
+        Write-Host "  node        : NO encontrado  ->  wt -Instalar" -ForegroundColor Red
     }
 
     # 4. Git
     if (${global:WtGitExe}) {
         Write-Host ("  git         : " + (& ${global:WtGitExe} --version 2>&1) + "  OK") -ForegroundColor Green
     } else {
-        Write-Host "  git         : NO encontrado  ->  wtenv" -ForegroundColor Red
+        Write-Host "  git         : NO encontrado  ->  wt -Instalar" -ForegroundColor Red
     }
 
     # 5. Perfil
@@ -203,7 +207,7 @@ function global:wt-diagnostico {
     }
 
     Write-Host ""
-    Write-Host "  Usa  wtenv  para arreglarlo todo." -ForegroundColor Yellow
+    Write-Host "  Usa  wt  para validar y reparar (Node + Git)." -ForegroundColor Yellow
     Write-Host "  Usa  wt -Detener -Forzar  para liberar y borrar %TEMP%\wt-*." -ForegroundColor Yellow
     Write-Host ""
 }
@@ -215,15 +219,12 @@ function global:wt-doc {
     else {
         $alt = Join-Path ${global:WtCarpeta} "docs\NODE-EMPIEZA-AQUI.md"
         if (Test-Path $alt) { Start-Process notepad.exe $alt }
-        else { Write-Host "No existe $doc  ->  ejecuta: wtenv" -ForegroundColor Yellow }
+        else { Write-Host "No existe $doc  ->  ejecuta: wt" -ForegroundColor Yellow }
     }
 }
 
-# ---------------------------------------------------------------------------
-# GIT portable (vive en %TEMP%, igual que Node)
-# ---------------------------------------------------------------------------
 function global:Get-WtGitExe {
-    <# Busca git.exe. Global porque las funciones global:git lo invocan. #>
+    <# Busca git.exe. Global porque la funcion global:git lo invoca. #>
     $cand = @()
     if ($env:GIT_EXE)      { $cand += $env:GIT_EXE }
     if ($env:WT_GIT_HOME)  { $cand += (Join-Path $env:WT_GIT_HOME "cmd\git.exe") }
@@ -256,17 +257,12 @@ if (${global:WtGitExe}) {
 
 function global:git {
     <# Git portable.  Ej: git init   |   git status   |   git commit -m "x" #>
-    # Se busca en el momento de la llamada, NO al cargar el perfil:
-    # si Git se instala despues, la funcion sigue funcionando.
+    # Se busca en el momento de la llamada, NO al cargar el perfil.
     $exe = Get-WtGitExe
     if (-not $exe) {
         Write-Host "Git portable no encontrado." -ForegroundColor Red
-        Write-Host ""
-        Write-Host "  Instalalo con UN comando:" -ForegroundColor Yellow
-        Write-Host "    wt -Instalar" -ForegroundColor White
-        Write-Host ""
-        Write-Host "  O usa la ruta completa:" -ForegroundColor Yellow
-        Write-Host "    `$env:TEMP\wt-git\MinGit\cmd\git.exe --version" -ForegroundColor DarkGray
+        Write-Host "  Restauralo con:" -ForegroundColor Yellow
+        Write-Host '    powershell -ExecutionPolicy Bypass -File "<repo>\scripts\instalar_git_sin_admin.ps1"' -ForegroundColor White
         return
     }
     & $exe @args
@@ -284,15 +280,18 @@ function global:wt-git-info {
         $ca = & $exe config --global http.sslCAInfo 2>$null
         if ($ca) { Write-Host ("  CA      : " + $ca) }
     } else {
-        Write-Host "  NO instalado  ->  wt -Instalar" -ForegroundColor Yellow
+        Write-Host "  NO instalado" -ForegroundColor Yellow
     }
     Write-Host ""
 }
-
+# ---------------------------------------------------------------------------
+# NODE portable
+# ---------------------------------------------------------------------------
 if (-not ${global:WtNodeHome}) {
     Write-Warning "Node portable no encontrado."
     Write-Warning "Ejecuta UN solo comando para arreglarlo todo:"
     Write-Warning "  wt"
+    Write-Warning "  (se reinstala solo desde vendor\)"
     return
 }
 
@@ -306,7 +305,6 @@ $env:NODE_HOME    = ${global:WtNodeHome}
 $env:PLAYWRIGHT_NODEJS_PATH = ${global:WtNodeExe}
 $env:WT_NPM_CLI   = ${global:WtNpmCli}
 $env:WT_NPX_CLI   = ${global:WtNpxCli}
-$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $env:TEMP "wt-playwright-browsers"
 
 # ---------------------------------------------------------------------------
 # TLS: el proxy corporativo (Netskope) intercepta HTTPS y Node no confia en su CA.
